@@ -1,0 +1,137 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { demoPlayers, demoSource, DEMO_LEAGUE_ID, demoProjections } from '../data/demo';
+import { loadSeason } from '../data/loadSeason';
+import type { SeasonData } from '../data/model';
+import { computeStandings, scheduleSwap, sortStandings } from './standings';
+import { analyzeLineups, summarizeLineups } from './lineups';
+import { contributions, sourceSplits, startRows } from './acquisition';
+import { playerTotals } from './players';
+import { analyzeDraft, roundStats, steals, teamDrafts } from './draft';
+import { analyzeTrades, tradeSummaries } from './trades';
+import { analyzeClaims, biddingWars, faabSummaries } from './waivers';
+import { positionPoints, qbStacks, nemeses } from './positions';
+import { projectionRows, teamProjections } from './projections';
+import { loadHistory, ownerRecords, headToHead } from './history';
+import { sum } from './util';
+
+let d: SeasonData;
+beforeAll(async () => {
+  d = await loadSeason(DEMO_LEAGUE_ID, { source: demoSource, players: demoPlayers(), isDemo: true });
+});
+
+describe('demo league through the real loader', () => {
+  it('loads weeks, teams and the draft', () => {
+    expect(d.teams).toHaveLength(12);
+    expect(d.regularWeeks).toHaveLength(14);
+    expect(d.playoffWeeks).toEqual([15, 16]);
+    expect(d.picks).toHaveLength(12 * 15);
+    expect(d.slots).toHaveLength(9);
+  });
+
+  it('standings match roster settings and all-play sums to n/2 per week', () => {
+    const st = computeStandings(d, d.regularWeeks);
+    for (const s of st) {
+      const r = d.rosters.find((x) => x.roster_id === s.rosterId)!;
+      expect(s.w).toBe(r.settings.wins);
+      expect(s.l).toBe(r.settings.losses);
+      expect(s.w + s.l + s.t).toBe(14);
+      expect(Math.floor(s.pf)).toBe(r.settings.fpts);
+    }
+    expect(sum(st.map((s) => s.expW))).toBeCloseTo(6 * 14, 6);
+    expect(sum(st.map((s) => s.w))).toBe(sum(st.map((s) => s.l)));
+    expect(sortStandings(st)[0].w).toBeGreaterThanOrEqual(sortStandings(st)[11].w);
+  });
+
+  it('schedule swap diagonal equals the real record', () => {
+    const st = computeStandings(d, d.regularWeeks);
+    const sw = scheduleSwap(d, d.regularWeeks);
+    sw.ids.forEach((id, i) => {
+      const s = st.find((x) => x.rosterId === id)!;
+      expect(sw.wins[i][i]).toBe(s.w + s.t / 2);
+    });
+  });
+
+  it('optimal lineup is >= actual and tracks the generator ppts', () => {
+    const rows = analyzeLineups(d, d.regularWeeks);
+    for (const r of rows) expect(r.optimal + 1e-9).toBeGreaterThanOrEqual(r.actual);
+    const sum_ = summarizeLineups(rows, d.teams.map((t) => t.rosterId));
+    for (const s of sum_) {
+      const ppts = d.rosters.find((x) => x.roster_id === s.rosterId)!.settings.ppts as number;
+      expect(Math.abs(s.optimal - ppts)).toBeLessThan(14); // ppts is floored per team, ours is exact
+      expect(s.perfectW).toBeGreaterThanOrEqual(s.actualW);
+      expect(s.actualW + s.actualL + s.actualT).toBe(14);
+    }
+  });
+
+  it('source splits add back up to starter points', () => {
+    const rows = startRows(d, d.regularWeeks);
+    const split = sourceSplits(d, rows);
+    for (const s of split) {
+      const team = d.byWeek;
+      const pts = sum(d.regularWeeks.map((w) => team.get(w)!.find((r) => r.rosterId === s.rosterId)!.points));
+      expect(s.totalPoints).toBeCloseTo(pts, 4);
+      expect(sum(Object.values(s.points))).toBeCloseTo(pts, 4);
+    }
+    // a season with a draft, waivers, FA and trades should show at least draft + waiver + trade starters
+    const kinds = new Set(rows.map((r) => r.source));
+    expect(kinds.has('draft') && kinds.has('waiver') && kinds.has('trade')).toBe(true);
+    expect(kinds.has('carried')).toBe(false);
+  });
+
+  it('draft analysis covers every pick and finds steals', () => {
+    const rows = startRows(d, d.regularWeeks);
+    const dr = analyzeDraft(d, playerTotals(d, d.regularWeeks), contributions(rows));
+    expect(dr).toHaveLength(180);
+    const rs = roundStats(dr);
+    expect(rs[0].avgPoints).toBeGreaterThan(rs[rs.length - 1].avgPoints);
+    expect(steals(dr, 5)[0].over).toBeGreaterThan(0);
+    expect(teamDrafts(d, dr)).toHaveLength(12);
+  });
+
+  it('trades and waivers produce sane output', () => {
+    const trades = analyzeTrades(d, d.regularWeeks);
+    expect(trades.length).toBeGreaterThan(0);
+    for (const t of trades) {
+      // in a two-team trade each side's "gaveUp" is exactly the other side's "gain"
+      if (t.sides.length === 2) {
+        expect(t.sides[0].gaveUp).toBeCloseTo(t.sides[1].gain, 6);
+        expect(t.sides[0].net + t.sides[1].net).toBeCloseTo(0, 6);
+      }
+    }
+    expect(tradeSummaries(d, trades)).toHaveLength(12);
+    const claims = analyzeClaims(d, d.regularWeeks);
+    expect(claims.length).toBeGreaterThan(0);
+    const contested = claims.filter((c) => c.losingBids.length);
+    expect(contested.length).toBeGreaterThan(0);
+    expect(biddingWars(claims).length).toBe(contested.length);
+    for (const c of contested) for (const l of c.losingBids) {
+      expect(l.ceilingPoints).toBeGreaterThanOrEqual(-50);
+      for (const w of l.weeks) expect(w.ceiling + 1e-9).toBeGreaterThanOrEqual(w.base - 50);
+    }
+    expect(faabSummaries(d, claims)).toHaveLength(12);
+  });
+
+  it('positions, stacks, nemesis, projections', () => {
+    const rows = startRows(d, d.regularWeeks);
+    const pp = positionPoints(d, rows);
+    expect(pp.positions).toContain('QB');
+    expect(qbStacks(d, d.regularWeeks)).toHaveLength(12);
+    expect(nemeses(d, d.regularWeeks).length).toBeGreaterThan(0);
+    const proj = demoProjections(DEMO_LEAGUE_ID)!;
+    const prow = projectionRows(d, proj, d.regularWeeks);
+    expect(prow.length).toBeGreaterThan(1000);
+    const tp = teamProjections(d, prow, d.regularWeeks);
+    expect(tp).toHaveLength(12);
+  });
+
+  it('history follows previous_league_id', async () => {
+    const h = await loadHistory(DEMO_LEAGUE_ID, demoSource);
+    expect(h.map((s) => s.data.season)).toEqual(['2023', '2024', '2025']);
+    expect(h.every((s) => s.champion != null)).toBe(true);
+    const owners = ownerRecords(h);
+    expect(owners).toHaveLength(12);
+    expect(sum(owners.map((o) => o.titles))).toBe(3);
+    const hh = headToHead(h, owners);
+    expect(sum(hh.wins.flat())).toBeGreaterThan(100);
+  });
+});
