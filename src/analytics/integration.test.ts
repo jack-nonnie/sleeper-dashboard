@@ -257,6 +257,14 @@ describe('demo league through the real loader', () => {
       expect(c.wrongStarts).toBe(ws);
       expect(c.incorrectBenches).toBe(ib);
     }
+    // team FAAB efficiency rows add up their pickups' start decisions
+    for (const f of faabSummaries(d, claims)) {
+      const mine = claims.filter((c) => c.rosterId === f.rosterId);
+      expect(f.starts).toBe(sum(mine.map((c) => c.starts)));
+      expect(f.correctStarts).toBe(sum(mine.map((c) => c.correctStarts)));
+      expect(f.incorrectBenches).toBe(sum(mine.map((c) => c.incorrectBenches)));
+      expect(f.correctStarts).toBeLessThanOrEqual(f.starts);
+    }
   });
 
   it('start decisions agree with perfect lineups', () => {

@@ -155,7 +155,13 @@ export interface TeamFaab {
   budget: number | null;
   startedPoints: number;
   pointsPerDollar: number | null;
+  /** Sleeper's own season counter of roster transactions (`total_moves`), read as-is. */
   moves: number;
+  /** Starts by this team's pickups, and how many were in that week's perfect lineup. */
+  starts: number;
+  correctStarts: number;
+  /** Weeks a pickup sat on the bench although he was in that week's perfect lineup. */
+  incorrectBenches: number;
 }
 
 export function faabSummaries(d: SeasonData, claims: Claim[]): TeamFaab[] {
@@ -168,6 +174,9 @@ export function faabSummaries(d: SeasonData, claims: Claim[]): TeamFaab[] {
     return {
       rosterId: t.rosterId, claims: mine.length, spent, budget: budget || null, startedPoints,
       pointsPerDollar: spent > 0 ? startedPoints / spent : null,
+      starts: sum(mine.map((c) => c.starts)),
+      correctStarts: sum(mine.map((c) => c.correctStarts)),
+      incorrectBenches: sum(mine.map((c) => c.incorrectBenches)),
       moves: (roster?.settings.total_moves as number | undefined) ?? mine.length,
     };
   });

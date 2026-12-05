@@ -62,16 +62,18 @@ export default function Waivers() {
             series: [{ type: 'bar', barWidth: 12, itemStyle: { color: SERIES[1], borderRadius: [0, 4, 4, 0] }, data: teams.map((t) => +t.startedPoints.toFixed(0)), label: { show: true, position: 'right', color: TEXT_2 } }],
           }} />
         </Card>
-        <Card title={faabLeague ? 'FAAB efficiency' : 'Activity'} subtitle={faabLeague ? 'Dollars spent on winning bids and the started points they bought.' : 'Claims and total roster moves.'}>
+        <Card title={faabLeague ? 'FAAB efficiency' : 'Activity'} subtitle={faabLeague ? 'Dollars spent on winning bids and the started points they bought. Moves is the roster transaction count Sleeper keeps for each team.' : 'Claims, and the roster transaction count Sleeper keeps for each team (Moves).'}>
           <DataTable initialSort={{ key: 'pts', dir: 'desc' }} rows={a.faab} columns={[
             { key: 'team', header: 'Team', render: (r) => <TeamLabel d={d} id={r.rosterId} />, sort: (r) => tn(a, r.rosterId) },
-            { key: 'c', header: 'Claims', render: (r) => r.claims, sort: (r) => r.claims, align: 'right' },
-            { key: 'm', header: 'Moves', render: (r) => r.moves, sort: (r) => r.moves, align: 'right' },
+            { key: 'c', header: 'Claims', title: 'Waiver claims and free-agent pickups that went through', render: (r) => r.claims, sort: (r) => r.claims, align: 'right' },
+            { key: 'm', header: 'Moves', title: 'Sleeper\'s own count of this team\'s roster transactions this season (taken straight from the roster, so it can include trades and drops, not just claims)', render: (r) => r.moves, sort: (r) => r.moves, align: 'right' },
             ...(faabLeague ? [
               { key: 'sp', header: 'FAAB spent', render: (r: (typeof a.faab)[number]) => `$${r.spent}${r.budget ? ` / $${r.budget}` : ''}`, sort: (r: (typeof a.faab)[number]) => r.spent, align: 'right' as const },
               { key: 'ppd', header: 'Pts per $', render: (r: (typeof a.faab)[number]) => (r.pointsPerDollar == null ? '–' : fmt(r.pointsPerDollar, 2)), sort: (r: (typeof a.faab)[number]) => r.pointsPerDollar ?? 0, align: 'right' as const },
             ] : []),
             { key: 'pts', header: 'Started pts', render: (r) => fmt(r.startedPoints, 0), sort: (r) => r.startedPoints, align: 'right' },
+            { key: 'cs', header: 'Correct starts', title: 'Pickup starts (from each claim on) where the player was also in that week\'s perfect lineup, out of all pickup starts', render: (r) => `${r.correctStarts}/${r.starts}`, sort: (r) => r.correctStarts, align: 'right' },
+            { key: 'ib', header: 'Incorrect benches', title: 'Weeks a pickup sat on the bench although he was in that week\'s perfect lineup', render: (r) => r.incorrectBenches, sort: (r) => r.incorrectBenches, align: 'right' },
           ]} />
         </Card>
       </Grid>
