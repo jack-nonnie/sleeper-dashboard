@@ -54,11 +54,14 @@ export interface Column<T> {
   title?: string;
 }
 
-export function DataTable<T>({ rows, columns, initialSort, limit, dense }: {
-  rows: T[]; columns: Column<T>[]; initialSort?: { key: string; dir: 'asc' | 'desc' }; limit?: number; dense?: boolean;
+export function DataTable<T>({ rows, columns, initialSort, limit, step, dense }: {
+  rows: T[]; columns: Column<T>[]; initialSort?: { key: string; dir: 'asc' | 'desc' }; limit?: number;
+  /** With `limit`: reveal this many more rows per click on "Show more" instead of a single "Show all". */
+  step?: number; dense?: boolean;
 }) {
   const [sort, setSort] = useState(initialSort ?? null);
   const [all, setAll] = useState(false);
+  const [extra, setExtra] = useState(0);
   const sorted = useMemo(() => {
     if (!sort) return rows;
     const col = columns.find((c) => c.key === sort.key);
@@ -70,7 +73,8 @@ export function DataTable<T>({ rows, columns, initialSort, limit, dense }: {
       return sort.dir === 'asc' ? r : -r;
     });
   }, [rows, sort, columns]);
-  const shown = limit && !all ? sorted.slice(0, limit) : sorted;
+  const shown = !limit ? sorted : step ? sorted.slice(0, limit + extra) : all ? sorted : sorted.slice(0, limit);
+  const remaining = rows.length - shown.length;
   const pad = dense ? 'px-2 py-1' : 'px-3 py-1.5';
   return (
     <div className="overflow-x-auto">
@@ -102,7 +106,18 @@ export function DataTable<T>({ rows, columns, initialSort, limit, dense }: {
           ))}
         </tbody>
       </table>
-      {limit && rows.length > limit && (
+      {limit && step && rows.length > limit && (
+        <div className="mt-2 flex items-center gap-3 text-xs">
+          {remaining > 0 && (
+            <button className="text-[var(--accent)] hover:underline" onClick={() => setExtra((n) => n + step)}>
+              Show {Math.min(step, remaining)} more
+            </button>
+          )}
+          {extra > 0 && <button className="text-[var(--accent)] hover:underline" onClick={() => setExtra(0)}>Show fewer</button>}
+          <span className="text-[var(--text-2)]">Showing {shown.length} of {rows.length}</span>
+        </div>
+      )}
+      {limit && !step && rows.length > limit && (
         <button className="mt-2 text-xs text-[var(--accent)] hover:underline" onClick={() => setAll((v) => !v)}>
           {all ? 'Show fewer' : `Show all ${rows.length}`}
         </button>
