@@ -81,7 +81,9 @@ function generate(seed: number, season: string, prevId: string | null, leagueId:
       const slot = round % 2 ? s : TEAMS - 1 - s;
       const have = rosterPlayers[slot];
       const noisy = adp.filter((id) => !owned.has(id)).slice(0, 14).map((id) => ({ id, v: r() * 0.9 + (adp.indexOf(id) / 14) * -0.2 })).sort((a, b) => b.v - a.v);
-      const choice = noisy.find(({ id }) => {
+      const need = round >= 14 ? (['K', 'DEF'] as const).find((p) => !have.some((x) => players[x].pos === p)) : undefined;
+      const forced = need ? adp.find((id) => !owned.has(id) && players[id].pos === need) : undefined;
+      const choice = forced ?? noisy.find(({ id }) => {
         const pos = players[id].pos;
         if (have.filter((x) => players[x].pos === pos).length >= caps[pos]) return false;
         if ((pos === 'K' || pos === 'DEF') && round < 12) return false;

@@ -1,0 +1,141 @@
+import { busts, roundStats, steals, teamDrafts, type PickResult } from '../analytics/draft';
+import { fmt, pct } from '../analytics/util';
+import { axis, Chart } from '../components/Chart';
+import { Card, DataTable, Delta, Grid, Note, Stat, TeamLabel } from '../components/ui';
+import { tn, useDash } from '../state';
+import { BAD, GOOD, GRID, POS_COLOR, SERIES, SURFACE, TEXT, TEXT_2 } from '../theme';
+
+/** Round.pick label such as 3.07, from the overall pick number. */
+const pickLabelFor = (teams: number) => (p: PickResult) => `${p.pick.round}.${String(((p.pick.pickNo - 1) % teams) + 1).padStart(2, '0')}`;
+
+export default function Draft() {
+  const { a } = useDash();
+  const { d } = a;
+  if (!a.draft.length) return <Note>No draft data for this league (the draft hasn't happened or wasn't run on Sleeper).</Note>;
+  const rows = a.draft;
+  const rounds = roundStats(rows);
+  const teams = teamDrafts(d, rows);
+  const posList = [...new Set(rows.map((r) => r.pos))].filter((p) => POS_COLOR[p]);
+  const auction = d.draft?.type === 'auction';
+  const topSteals = steals(rows, 10);
+  const topBusts = busts(rows, 10);
+  const bestRound = [...rounds].sort((x, y) => y.avgPoints - x.avgPoints)[0];
+  const bestTeam = [...teams].sort((x, y) => y.grade - x.grade)[0];
+  const worstTeam = [...teams].sort((x, y) => x.grade - y.grade)[0];
+  const teamsN = d.teams.length;
+  const pickLabel = pickLabelFor(teamsN);
+  const roundsN = rounds.length;
+
+  return (
+    <div className="space-y-4">
+      <Grid cols={3}>
+        <Stat label="Best value round" value={`Round ${bestRound.round}`} sub={`${fmt(bestRound.avgPoints)} avg pts per pick`} />
+        <Stat label="Best draft (vs. expectation)" value={<Delta v={bestTeam.grade} d={0} suffix=" pts" />} sub={tn(a, bestTeam.rosterId)} />
+        <Stat label="Worst draft (vs. expectation)" value={<Delta v={worstTeam.grade} d={0} suffix=" pts" />} sub={tn(a, worstTeam.rosterId)} />
+      </Grid>
+      <Note>
+        Points are what each drafted player scored for <i>any</i> team in this league{a.statPoints ? ', filled in with full-season stat lines' : ''}. A steal/bust compares a pick to the average of players drafted near him at the same position. Kickers, defenses and keeper picks are left out of the lists.
+      </Note>
+
+      <Grid>
+        <Card title="Average points by draft round" subtitle="How many points players drafted in each round scored this season, per pick.">
+          <Chart height={340} option={{
+            grid: { left: 8, right: 16, top: 24, bottom: 8, containLabel: true },
+            xAxis: { type: 'category', data: rounds.map((r) => `R${r.round}`), ...axis() },
+            yAxis: { type: 'value', ...axis() },
+            tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: (ps: unknown) => { const p = (ps as { dataIndex: number }[])[0]; const r = rounds[p.dataIndex]; return `<b>Round ${r.round}</b><br/>${fmt(r.avgPoints)} avg pts · ${fmt(r.avgPpg)} per week rostered<br/>${r.picks} picks · ${fmt(r.totalPoints, 0)} total`; } },
+            series: [{ type: 'bar', barMaxWidth: 28, itemStyle: { color: SERIES[0], borderRadius: [4, 4, 0, 0] }, data: rounds.map((r) => +r.avgPoints.toFixed(1)) }],
+          }} />
+        </Card>
+        <Card title="Points vs. draft position" subtitle="Every pick, colored by position. High dots on the right are late-round gems; low dots on the left are early busts.">
+          <Chart height={340} option={{
+            legend: { data: posList },
+            grid: { left: 8, right: 16, top: 36, bottom: 8, containLabel: true },
+            xAxis: { type: 'value', name: 'Overall pick', nameLocation: 'middle', nameGap: 26, min: 0, ...axis() },
+            yAxis: { type: 'value', name: 'Season points', ...axis() },
+            tooltip: { formatter: (p: unknown) => { const q = (p as { data: { pick: PickResult } }).data.pick; return `<b>${q.name}</b> (${q.pos})<br/>Pick ${pickLabel(q)} · ${tn(a, q.pick.rosterId)}<br/>${fmt(q.points)} pts · expected ${fmt(q.expected)}`; } },
+            series: posList.map((pos) => ({
+              name: pos, type: 'scatter', symbolSize: 8, itemStyle: { color: POS_COLOR[pos], borderColor: SURFACE, borderWidth: 1 },
+              data: rows.filter((r) => r.pos === pos).map((r) => ({ value: [r.pick.pickNo, +r.points.toFixed(1)], pick: r })),
+            })),
+          }} />
+        </Card>
+      </Grid>
+
+      <Grid>
+        <Card title="Draft steals" subtitle="Players who out-scored the players drafted around them at the same position.">
+          <PickTable rows={topSteals} label={pickLabel} />
+        </Card>
+        <Card title="Draft busts" subtitle="Early-to-mid picks who scored far below the players drafted around them.">
+          <PickTable rows={topBusts} label={pickLabel} />
+        </Card>
+      </Grid>
+
+      <Grid>
+        <Card title="Draft grade by team" subtitle="Sum of (points − expected points) across all of a team's picks.">
+          <Chart height={Math.max(260, teams.length * 26)} option={{
+            grid: { left: 8, right: 56, top: 8, bottom: 8, containLabel: true },
+            xAxis: { type: 'value', ...axis() },
+            yAxis: { type: 'category', inverse: true, data: [...teams].sort((x, y) => y.grade - x.grade).map((t) => tn(a, t.rosterId)), ...axis({ axisLabel: { color: TEXT, fontSize: 11 }, splitLine: { show: false } }) },
+            tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+            series: [{
+              type: 'bar', barWidth: 12,
+              data: [...teams].sort((x, y) => y.grade - x.grade).map((t) => ({ value: +t.grade.toFixed(0), itemStyle: { color: t.grade >= 0 ? GOOD : BAD, borderRadius: t.grade >= 0 ? [0, 4, 4, 0] : [4, 0, 0, 4] } })),
+              label: { show: true, color: TEXT_2, position: 'right', formatter: (p: unknown) => { const v = (p as { value: number }).value; return `${v >= 0 ? '▲ +' : '▼ '}${v}`; } },
+            }],
+          }} />
+        </Card>
+        <Card title="Draft class summary" subtitle="Points for drafter = what those players scored while starting for the team that drafted them. Retained = still on the roster at season end.">
+          <DataTable
+            initialSort={{ key: 'grade', dir: 'desc' }}
+            rows={teams}
+            columns={[
+              { key: 'team', header: 'Team', render: (r) => <TeamLabel d={d} id={r.rosterId} />, sort: (r) => tn(a, r.rosterId) },
+              { key: 'pts', header: 'Class pts', render: (r) => fmt(r.totalPoints, 0), sort: (r) => r.totalPoints, align: 'right' },
+              { key: 'for', header: 'Pts for drafter', render: (r) => fmt(r.forDrafter, 0), sort: (r) => r.forDrafter, align: 'right' },
+              { key: 'grade', header: 'Grade', render: (r) => <Delta v={r.grade} d={0} />, sort: (r) => r.grade, align: 'right' },
+              { key: 'ret', header: 'Retained', render: (r) => pct(r.retained), sort: (r) => r.retained, align: 'right' },
+              ...(auction ? [{ key: 'ppd', header: 'Pts / $', render: (r: (typeof teams)[number]) => (r.pointsPerDollar ? fmt(r.pointsPerDollar, 2) : '–'), sort: (r: (typeof teams)[number]) => r.pointsPerDollar ?? 0, align: 'right' as const }] : []),
+            ]}
+          />
+        </Card>
+      </Grid>
+
+      <Card title="Draft board" subtitle="What each team took, round by round (colored by position).">
+        <Chart height={Math.max(300, teamsN * 30 + 60)} option={{
+          grid: { left: 8, right: 16, top: 28, bottom: 8, containLabel: true },
+          xAxis: { type: 'category', position: 'top', data: Array.from({ length: roundsN }, (_, i) => `R${i + 1}`), ...axis({ splitLine: { show: false }, axisLabel: { color: TEXT_2, fontSize: 10, interval: 0 } }) },
+          yAxis: { type: 'category', inverse: true, data: d.teams.map((t) => t.name), ...axis({ axisLabel: { color: TEXT, fontSize: 11 }, splitLine: { show: false } }) },
+          tooltip: { formatter: (p: unknown) => { const q = (p as { data: { pick: PickResult } }).data.pick; return `<b>${q.name}</b> (${q.pos})<br/>Pick ${pickLabel(q)} · ${fmt(q.points)} pts`; } },
+          series: [{
+            type: 'heatmap',
+            data: rows.map((r) => ({
+              value: [r.pick.round - 1, d.teams.findIndex((t) => t.rosterId === r.pick.rosterId), 1], pick: r,
+              itemStyle: { color: POS_COLOR[r.pos] ?? GRID, borderColor: SURFACE, borderWidth: 2, borderRadius: 3 },
+            })),
+            label: { show: true, formatter: (p: unknown) => (p as { data: { pick: PickResult } }).data.pick.pos, color: '#fff', fontSize: 10, fontWeight: 600 },
+          }],
+          visualMap: { show: false, min: 0, max: 1, inRange: { color: [GRID, GRID] } },
+        }} />
+      </Card>
+    </div>
+  );
+}
+
+function PickTable({ rows, label }: { rows: PickResult[]; label: (p: PickResult) => string }) {
+  const { a } = useDash();
+  return (
+    <DataTable
+      dense
+      rows={rows}
+      columns={[
+        { key: 'p', header: 'Player', render: (r) => <span>{r.name} <span className="text-xs text-[var(--text-2)]">{r.pos}</span></span> },
+        { key: 'pick', header: 'Pick', render: (r) => label(r), align: 'right' },
+        { key: 't', header: 'Drafted by', render: (r) => <span className="text-xs">{tn(a, r.pick.rosterId)}</span> },
+        { key: 'pts', header: 'Pts', render: (r) => fmt(r.points, 0), align: 'right' },
+        { key: 'exp', header: 'Expected', render: (r) => fmt(r.expected, 0), align: 'right' },
+        { key: 'over', header: 'Diff', render: (r) => <Delta v={r.over} d={0} />, align: 'right' },
+      ]}
+    />
+  );
+}

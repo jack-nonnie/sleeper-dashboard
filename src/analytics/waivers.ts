@@ -27,7 +27,7 @@ export interface LosingBid {
   /** Player's weeks on the winning roster the losing team could have used him. */
   weeks: WeekImpact[];
   realisticPoints: number;
-  ceilingPoints: number;
+  perfectLineupPoints: number;
   flipsToWin: number;
   flipsToLoss: number;
 }
@@ -38,9 +38,9 @@ export interface WeekImpact {
   winnerStarted: boolean;
   actual: number;
   realistic: number;
-  /** Best possible lineup score without / with the player. */
+  /** Best possible lineup score without (base) / with (perfect) the player. */
   base: number;
-  ceiling: number;
+  perfect: number;
   opp: number | null;
 }
 
@@ -83,7 +83,7 @@ export function analyzeClaims(d: SeasonData, weeks: number[]): Claim[] {
 /**
  * What would the team that lost the bid have gotten from the player?
  * - realistic: only in weeks the winner actually started him, and he joins the losing team's actual starters
- * - ceiling:   every week he was on the winner's roster, the losing team re-optimizes its whole roster
+ * - perfect:   every week he was on the winner's roster, the losing team re-optimizes its whole roster
  * The player the loser planned to drop (from the failed claim) is removed from its pool.
  */
 function impactOfMissedClaim(
@@ -111,8 +111,8 @@ function impactOfMissedClaim(
       ? optimalLineup(d.slots, [...pool.filter((c) => startSet.has(c.id)), added]).total
       : tw.points;
     const base = optimalLineup(d.slots, full).total;
-    const ceiling = optimalLineup(d.slots, [...pool, added]).total;
-    out.push({ week: w, playerPts, winnerStarted, actual: tw.points, realistic, base, ceiling, opp: tw.oppPoints });
+    const perfect = optimalLineup(d.slots, [...pool, added]).total;
+    out.push({ week: w, playerPts, winnerStarted, actual: tw.points, realistic, base, perfect, opp: tw.oppPoints });
   }
   let flipsToWin = 0, flipsToLoss = 0;
   for (const wi of out) {
@@ -123,7 +123,7 @@ function impactOfMissedClaim(
   return {
     rosterId: loserId, bid: lost.bid, dropped, weeks: out,
     realisticPoints: sum(out.map((o) => o.realistic - o.actual)),
-    ceilingPoints: sum(out.map((o) => o.ceiling - o.base)),
+    perfectLineupPoints: sum(out.map((o) => o.perfect - o.base)),
     flipsToWin, flipsToLoss,
   };
 }

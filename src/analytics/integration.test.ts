@@ -105,8 +105,15 @@ describe('demo league through the real loader', () => {
     expect(contested.length).toBeGreaterThan(0);
     expect(biddingWars(claims).length).toBe(contested.length);
     for (const c of contested) for (const l of c.losingBids) {
-      expect(l.ceilingPoints).toBeGreaterThanOrEqual(-50);
-      for (const w of l.weeks) expect(w.ceiling + 1e-9).toBeGreaterThanOrEqual(w.base - 50);
+      expect(Number.isFinite(l.perfectLineupPoints) && Number.isFinite(l.realisticPoints)).toBe(true);
+      for (const w of l.weeks) {
+        // Adding one player can never add more than his own points to a lineup...
+        expect(w.perfect - w.base).toBeLessThanOrEqual(w.playerPts + 1e-9);
+        // ...and with nobody dropped it can never make the best lineup worse.
+        if (!l.dropped.length) expect(w.perfect + 1e-9).toBeGreaterThanOrEqual(w.base);
+        // Realistic impact only applies in weeks the winner actually started him.
+        if (!w.winnerStarted) expect(w.realistic).toBe(w.actual);
+      }
     }
     expect(faabSummaries(d, claims)).toHaveLength(12);
   });
