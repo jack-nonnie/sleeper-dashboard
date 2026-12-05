@@ -1,7 +1,9 @@
+import { useMemo, useState } from 'react';
+import { swapLeaders } from '../analytics/lineups';
 import { fmt, pct } from '../analytics/util';
 import { axis, Chart } from '../components/Chart';
 import { heatmap } from '../components/charts';
-import { Card, DataTable, Grid, Note, PlayerLabel, Stat, TeamLabel } from '../components/ui';
+import { Card, DataTable, Empty, Grid, Note, PlayerLabel, Stat, TeamLabel } from '../components/ui';
 import { playerOf } from '../data/model';
 import { tn, useDash } from '../state';
 import { MUTED, SERIES, TEXT } from '../theme';
@@ -12,10 +14,18 @@ export default function Lineups() {
   const { a } = useDash();
   const { d } = a;
   const ls = a.lineupSummary;
+  // Team filter for the three start/sit lists below (hooks must run before the early return).
+  const [teamId, setTeamId] = useState<number | 'all'>('all');
+  const decisions = useMemo(
+    () => (teamId === 'all' ? a.swaps : a.swaps.filter((s) => s.rosterId === teamId)),
+    [a, teamId],
+  );
+  const leaders = useMemo(() => swapLeaders(decisions), [decisions]);
   if (!a.lineups.length) return <Note>No scored weeks yet.</Note>;
   const byEff = [...ls].sort((x, y) => y.actual - x.actual);
   const weeks = a.weeks;
-  const bySwap = [...a.swaps].sort((x, y) => y.diff - x.diff).slice(0, 15);
+  const bySwap = [...decisions].sort((x, y) => y.diff - x.diff).slice(0, 15);
+  const decisionCost = decisions.reduce((n, s) => n + s.diff, 0);
   const totalCost = ls.reduce((n, s) => n + s.swapCost, 0);
   const worst = [...ls].sort((x, y) => y.left - x.left)[0];
   const flipsAll = [...ls].sort((x, y) => y.flips - x.flips)[0];
@@ -89,30 +99,50 @@ export default function Lineups() {
         />
       </Card>
 
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+        <div>
+          <h2 className="text-base font-semibold">Start/sit decisions</h2>
+          <p className="text-xs text-[var(--text-2)]">
+            {teamId === 'all' ? 'All teams' : tn(a, teamId)}: {decisions.length} bad {decisions.length === 1 ? 'start' : 'starts'}, {fmt(decisionCost)} points lost
+          </p>
+        </div>
+        <label className="flex items-center gap-2 text-xs text-[var(--text-2)]">
+          Team
+          <select
+            className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-xs text-[var(--text)]"
+            value={teamId}
+            onChange={(e) => setTeamId(e.target.value === 'all' ? 'all' : Number(e.target.value))}
+            aria-label="Filter start/sit decisions by team"
+          >
+            <option value="all">All teams</option>
+            {d.teams.map((t) => <option key={t.rosterId} value={t.rosterId}>{t.name}</option>)}
+          </select>
+        </label>
+      </div>
       <Grid cols={2}>
         <Card title="Benched when they should have started" subtitle="Players who scored more than the starter they sat behind, most points first.">
-          <DataTable dense limit={8} rows={a.swapLeaders.benched} columns={[
+          {leaders.benched.length === 0 ? <Empty>No bad starts for this selection.</Empty> : <DataTable key={`b-${teamId}`} dense limit={8} rows={leaders.benched} columns={[
             { key: 'p', header: 'Player', render: (r) => <PlayerLabel d={d} id={r.id} /> },
             { key: 'n', header: 'Times', render: (r) => r.count, align: 'right', sort: (r) => r.count },
             { key: 'pts', header: 'Pts missed', render: (r) => fmt(r.points), align: 'right', sort: (r) => r.points },
-          ]} />
+          ]} />}
         </Card>
         <Card title="Started when they shouldn't have" subtitle="Starters who got out-scored by a same-position bench player.">
-          <DataTable dense limit={8} rows={a.swapLeaders.started} columns={[
+          {leaders.started.length === 0 ? <Empty>No bad starts for this selection.</Empty> : <DataTable key={`s-${teamId}`} dense limit={8} rows={leaders.started} columns={[
             { key: 'p', header: 'Player', render: (r) => <PlayerLabel d={d} id={r.id} /> },
             { key: 'n', header: 'Times', render: (r) => r.count, align: 'right', sort: (r) => r.count },
             { key: 'pts', header: 'Pts cost', render: (r) => fmt(r.points), align: 'right', sort: (r) => r.points },
-          ]} />
+          ]} />}
         </Card>
       </Grid>
       <Grid cols={1}>
         <Card title="Costliest single decisions" subtitle="Biggest gap between the starter and the bench player.">
-          <DataTable dense rows={bySwap} columns={[
+          {bySwap.length === 0 ? <Empty>No bad starts for this selection.</Empty> : <DataTable key={`c-${teamId}`} dense rows={bySwap} columns={[
             { key: 'w', header: 'Wk', render: (r) => r.week },
             { key: 't', header: 'Team', render: (r) => short(tn(a, r.rosterId)) },
             { key: 'd', header: 'Started → should have', render: (r) => <span className="text-xs">{playerOf(d, r.startedId).name} ({fmt(r.startedPts)}) → {playerOf(d, r.benchedId).name} ({fmt(r.benchedPts)})</span> },
             { key: 'c', header: 'Cost', render: (r) => fmt(r.diff), align: 'right' },
-          ]} />
+          ]} />}
         </Card>
       </Grid>
     </div>
