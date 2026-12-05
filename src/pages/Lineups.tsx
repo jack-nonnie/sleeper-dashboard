@@ -3,10 +3,10 @@ import { swapLeaders } from '../analytics/lineups';
 import { fmt, pct } from '../analytics/util';
 import { axis, Chart } from '../components/Chart';
 import { heatmap } from '../components/charts';
-import { Card, DataTable, Empty, Grid, Note, PlayerLabel, Select, Stat, TeamLabel } from '../components/ui';
+import { Card, DataTable, Delta, Empty, Grid, Note, PlayerLabel, Select, Stat, TeamLabel } from '../components/ui';
 import { playerOf } from '../data/model';
 import { tn, useDash } from '../state';
-import { MUTED, SERIES, TEXT } from '../theme';
+import { MUTED, RED_GREEN, SERIES, TEXT } from '../theme';
 
 const short = (s: string) => (s.length > 14 ? `${s.slice(0, 13)}…` : s);
 
@@ -38,7 +38,7 @@ export default function Lineups() {
         <Stat label="Same-position bad starts, league-wide" value={a.swaps.length} sub={`${fmt(totalCost)} points lost to benching a better same-position player`} />
       </Grid>
 
-      <Card title="If everyone started their perfect roster" subtitle="Each team's best possible lineup each week (respecting flex slots) vs. the opponent's actual score. Flips = actual losses/ties a perfect lineup turns into wins.">
+      <Card title="If everyone started their perfect roster" subtitle="Each team's best possible lineup each week (respecting flex slots) vs. the opponent's actual score. Flips = actual losses/ties your own perfect lineup turns into wins. Both-perfect flip = net wins gained or lost if both sides were perfect, so it can be negative.">
         <DataTable
           initialSort={{ key: 'perfect', dir: 'desc' }}
           rows={ls}
@@ -48,6 +48,7 @@ export default function Lineups() {
             { key: 'perfect', header: 'Perfect roster', render: (r) => `${r.perfectW}-${r.perfectL}${r.perfectT ? `-${r.perfectT}` : ''}`, sort: (r) => r.perfectW + r.perfectT / 2, align: 'right' },
             { key: 'flips', header: 'Flips', render: (r) => r.flips, sort: (r) => r.flips, align: 'right' },
             { key: 'both', header: 'Both perfect', title: 'Both teams start perfect lineups', render: (r) => `${r.bothW}-${r.bothL}${r.bothT ? `-${r.bothT}` : ''}`, sort: (r) => r.bothW + r.bothT / 2, align: 'right' },
+            { key: 'bflip', header: 'Both-perfect flip', title: 'Wins gained (+) or lost (-) if both teams started perfect lineups every week, compared with the real record. Can be negative: when the opponent is perfect too, you can lose games you actually won.', render: (r) => <Delta v={r.bothFlip} d={Number.isInteger(r.bothFlip) ? 0 : 1} />, sort: (r) => r.bothFlip, align: 'right' },
             { key: 'pf', header: 'PF', render: (r) => fmt(r.actual), sort: (r) => r.actual, align: 'right' },
             { key: 'opt', header: 'Perfect PF', render: (r) => fmt(r.optimal), sort: (r) => r.optimal, align: 'right' },
             { key: 'left', header: 'Left on table', render: (r) => fmt(r.left), sort: (r) => r.left, align: 'right' },
@@ -70,10 +71,10 @@ export default function Lineups() {
             ],
           }} />
         </Card>
-        <Card title="Lineup efficiency by week" subtitle="Actual ÷ perfect points. Dark = left a lot on the bench.">
+        <Card title="Lineup efficiency by week" subtitle="Actual ÷ perfect points. Green = close to a perfect lineup, red = left a lot on the bench, gray = in between.">
           <Chart height={Math.max(300, ls.length * 28 + 70)} option={heatmap({
             xs: weeks.map((w) => `W${w}`), ys: d.teams.map((t) => t.name),
-            min: 0.75, max: 1,
+            min: 0.75, max: 1, colors: RED_GREEN,
             cells: d.teams.flatMap((t, y) => weeks.map((w, x) => {
               const r = a.lineups.find((l) => l.week === w && l.rosterId === t.rosterId);
               return [x, y, r ? +r.efficiency.toFixed(3) : null, r ? `${Math.round(r.efficiency * 100)}` : ''] as [number, number, number | null, string];

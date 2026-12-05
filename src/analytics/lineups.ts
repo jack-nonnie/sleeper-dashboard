@@ -106,6 +106,11 @@ export interface TeamLineupSummary {
   bothW: number; bothL: number; bothT: number;
   /** Games the perfect lineup would have flipped to wins. */
   flips: number;
+  /**
+   * Net wins gained (+) or lost (-) if both teams started perfect lineups every week, versus the real record.
+   * Ties count as half a win. Can be negative: the opponent being perfect too can cost you games you actually won.
+   */
+  bothFlip: number;
 }
 
 export function summarizeLineups(rows: LineupRow[], teamIds: number[]): TeamLineupSummary[] {
@@ -115,7 +120,7 @@ export function summarizeLineups(rows: LineupRow[], teamIds: number[]): TeamLine
     const s: TeamLineupSummary = {
       rosterId: id, actual: 0, optimal: 0, efficiency: 0, left: 0, benchPoints: 0, emptySlots: 0,
       zeroStarters: 0, badStarts: 0, swapCost: 0,
-      actualW: 0, actualL: 0, actualT: 0, perfectW: 0, perfectL: 0, perfectT: 0, bothW: 0, bothL: 0, bothT: 0, flips: 0,
+      actualW: 0, actualL: 0, actualT: 0, perfectW: 0, perfectL: 0, perfectT: 0, bothW: 0, bothL: 0, bothT: 0, flips: 0, bothFlip: 0,
     };
     for (const r of mine) {
       s.actual += r.actual;
@@ -136,6 +141,7 @@ export function summarizeLineups(rows: LineupRow[], teamIds: number[]): TeamLine
       tally(r.optimal, opp.optimal, 'both');
       if (r.actual <= opp.actual && r.optimal > opp.actual) s.flips++;
     }
+    s.bothFlip = (s.bothW + s.bothT / 2) - (s.actualW + s.actualT / 2);
     s.left = s.optimal - s.actual;
     s.efficiency = s.optimal > 0 ? s.actual / s.optimal : 0;
     return s;

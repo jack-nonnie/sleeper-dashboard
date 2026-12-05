@@ -107,6 +107,22 @@ describe('demo league through the real loader', () => {
       expect(s.perfectW).toBeGreaterThanOrEqual(s.actualW);
       expect(s.actualW + s.actualL + s.actualT).toBe(14);
     }
+    // both-perfect flip: independent recount of every game, ties as half a win; it can be negative
+    const byKey = new Map(rows.map((r) => [`${r.week}:${r.rosterId}`, r]));
+    const flips = sum_.map((s) => {
+      let net = 0;
+      for (const r of rows.filter((x) => x.rosterId === s.rosterId)) {
+        const opp = r.opponent != null ? byKey.get(`${r.week}:${r.opponent}`) : undefined;
+        if (!opp) continue;
+        const score = (m: number, o: number) => (m > o ? 1 : m < o ? 0 : 0.5);
+        net += score(r.optimal, opp.optimal) - score(r.actual, opp.actual);
+      }
+      expect(s.bothFlip).toBeCloseTo(net, 9);
+      return s.bothFlip;
+    });
+    expect(flips.some((x) => x < 0) && flips.some((x) => x > 0)).toBe(true);
+    // the flips across all teams cancel to at most the games decided differently, and never exceed 14 per team
+    for (const f of flips) expect(Math.abs(f)).toBeLessThanOrEqual(14);
   });
 
   it('source splits add back up to starter points', () => {
