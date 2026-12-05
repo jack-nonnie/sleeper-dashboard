@@ -1,6 +1,15 @@
 import type { SeasonData, TeamWeek } from '../data/model';
 import { mean, std, sum, zscores } from './util';
 
+/** One game from a team's point of view. */
+export interface GameRef {
+  week: number;
+  opp: number;
+  pts: number;
+  oppPts: number;
+  result: 'W' | 'L' | 'T';
+}
+
 export interface TeamStanding {
   rosterId: number;
   w: number; l: number; t: number;
@@ -15,6 +24,9 @@ export interface TeamStanding {
   medianW: number; medianL: number;
   closeW: number; closeL: number;
   blowW: number; blowL: number;
+  /** The games behind the close / blowout records, in week order (a 0-point margin is listed as a tie). */
+  closeGames: GameRef[];
+  blowouts: GameRef[];
   streak: string; // e.g. "W3"
   longestWin: number; longestLoss: number;
   highLoss: number | null;
@@ -39,7 +51,7 @@ export function computeStandings(d: SeasonData, weeks: number[]): TeamStanding[]
   for (const t of d.teams) {
     out.set(t.rosterId, {
       rosterId: t.rosterId, w: 0, l: 0, t: 0, games: 0, pf: 0, pa: 0, avg: 0, expW: 0, apW: 0, apL: 0, apT: 0,
-      luck: 0, medianW: 0, medianL: 0, closeW: 0, closeL: 0, blowW: 0, blowL: 0, streak: '–',
+      luck: 0, medianW: 0, medianL: 0, closeW: 0, closeL: 0, blowW: 0, blowL: 0, closeGames: [], blowouts: [], streak: '–',
       longestWin: 0, longestLoss: 0, highLoss: null, lowWin: null, oppAvg: 0, sd: 0, weekly: [],
     });
   }
@@ -69,8 +81,9 @@ export function computeStandings(d: SeasonData, weeks: number[]): TeamStanding[]
         if (result === 'W') { s.w++; s.lowWin = s.lowWin == null ? r.points : Math.min(s.lowWin, r.points); }
         else if (result === 'L') { s.l++; s.highLoss = s.highLoss == null ? r.points : Math.max(s.highLoss, r.points); }
         else s.t++;
-        if (Math.abs(diff) <= CLOSE_MARGIN) { if (diff > 0) s.closeW++; else if (diff < 0) s.closeL++; }
-        if (Math.abs(diff) >= BLOWOUT_MARGIN) { if (diff > 0) s.blowW++; else s.blowL++; }
+        const game: GameRef = { week: w, opp: r.opponent, pts: r.points, oppPts: r.oppPoints, result };
+        if (Math.abs(diff) <= CLOSE_MARGIN) { s.closeGames.push(game); if (diff > 0) s.closeW++; else if (diff < 0) s.closeL++; }
+        if (Math.abs(diff) >= BLOWOUT_MARGIN) { s.blowouts.push(game); if (diff > 0) s.blowW++; else s.blowL++; }
         const st = run.get(r.rosterId);
         if (result !== 'T') {
           if (st && st.cur === result) st.len++;

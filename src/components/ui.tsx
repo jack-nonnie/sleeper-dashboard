@@ -153,6 +153,16 @@ export function Segmented<T extends string>({ value, onChange, options }: {
   );
 }
 
+/** Dotted-underlined text with a native hover tooltip (and keyboard focus). Renders plain text when there is nothing to show. */
+export function Hover({ title, children }: { title?: string; children: ReactNode }) {
+  if (!title) return <>{children}</>;
+  return (
+    <span tabIndex={0} title={title} className="cursor-help underline decoration-dotted decoration-[var(--text-2)] underline-offset-4">
+      {children}
+    </span>
+  );
+}
+
 export function Delta({ v, d = 1, suffix = '' }: { v: number; d?: number; suffix?: string }) {
   const tone = v > 0.05 ? 'text-[var(--good)]' : v < -0.05 ? 'text-[var(--bad)]' : 'text-[var(--text-2)]';
   const icon = v > 0.05 ? '▲' : v < -0.05 ? '▼' : '•';

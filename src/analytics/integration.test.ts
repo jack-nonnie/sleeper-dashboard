@@ -51,6 +51,27 @@ describe('demo league through the real loader', () => {
     });
   });
 
+  it('close games and blowouts list the exact games behind each record', () => {
+    for (const s of computeStandings(d, d.regularWeeks)) {
+      expect(s.closeGames.filter((g) => g.result === 'W')).toHaveLength(s.closeW);
+      expect(s.closeGames.filter((g) => g.result === 'L')).toHaveLength(s.closeL);
+      expect(s.blowouts.filter((g) => g.result === 'W')).toHaveLength(s.blowW);
+      expect(s.blowouts.filter((g) => g.result === 'L')).toHaveLength(s.blowL);
+      for (const g of s.closeGames) expect(Math.abs(g.pts - g.oppPts)).toBeLessThanOrEqual(5);
+      for (const g of s.blowouts) expect(Math.abs(g.pts - g.oppPts)).toBeGreaterThanOrEqual(30);
+      // every listed score and opponent matches the raw weekly matchup rows
+      for (const g of [...s.closeGames, ...s.blowouts]) {
+        const me = d.byWeek.get(g.week)!.find((r) => r.rosterId === s.rosterId)!;
+        const opp = d.byWeek.get(g.week)!.find((r) => r.rosterId === g.opp)!;
+        expect(me.opponent).toBe(g.opp);
+        expect(me.points).toBe(g.pts);
+        expect(opp.points).toBe(g.oppPts);
+        expect(opp.opponent).toBe(s.rosterId);
+      }
+      expect(s.closeGames.map((g) => g.week)).toEqual([...s.closeGames.map((g) => g.week)].sort((x, y) => x - y));
+    }
+  });
+
   it('schedule luck names the schedules behind each best and worst record', () => {
     const sw = scheduleSwap(d, d.regularWeeks);
     const rows = scheduleLuck(sw);

@@ -2,7 +2,8 @@ import { sortStandings } from '../analytics/standings';
 import { fmt, pct } from '../analytics/util';
 import { axis, Chart } from '../components/Chart';
 import { heatmap } from '../components/charts';
-import { Card, DataTable, Delta, Grid, Note, TeamLabel } from '../components/ui';
+import { Card, DataTable, Delta, Grid, Hover, Note, TeamLabel } from '../components/ui';
+import type { GameRef } from '../analytics/standings';
 import { tn, useDash } from '../state';
 import { BAD, GOOD, MUTED, RED_GREEN, SERIES, TEXT, TEXT_2 } from '../theme';
 
@@ -25,6 +26,15 @@ export default function Luck() {
       ? `${label}: ${fmt(wins, 1)} wins, on ${tn(a, ids[0])}'s schedule`
       : `${label}: ${fmt(wins, 1)} wins, on any of these ${ids.length} schedules:\n${ids.map((id) => `• ${tn(a, id)}`).join('\n')}`;
   const maxW = sw.games;
+  /** Hover text listing each game: week, result, score and opponent. */
+  const gameList = (label: string, games: GameRef[]) =>
+    games.length
+      ? `${label} (${games.length}):\n${games.map((g) => `Wk ${g.week}: ${g.result} ${fmt(g.pts, 2)}–${fmt(g.oppPts, 2)} vs ${tn(a, g.opp)}`).join('\n')}`
+      : undefined;
+  const record = (w: number, l: number, games: GameRef[]) => {
+    const t = games.filter((g) => g.result === 'T').length;
+    return `${w}-${l}${t ? `-${t}` : ''}`;
+  };
 
   const seedBy = (name: string, key: (r: (typeof st)[number]) => number) => {
     const order = sortStandings(st.map((s) => ({ ...s, w: key(s), t: 0 }))).map((s) => s.rosterId);
@@ -108,8 +118,8 @@ export default function Luck() {
               { key: 'team', header: 'Team', render: (r) => <TeamLabel d={d} id={r.rosterId} />, sort: (r) => tn(a, r.rosterId) },
               { key: 'act', header: 'Actual W', render: (r) => fmt(r.actual, 1), sort: (r) => r.actual, align: 'right' },
               { key: 'avg', header: 'Avg schedule W', render: (r) => fmt(r.avgOther, 1), sort: (r) => r.avgOther, align: 'right' },
-              { key: 'best', header: 'Best', title: 'Hover a value to see whose schedule gives it', render: (r) => <span tabIndex={0} title={whose('Best case', r.best, r.bestIds)} className="cursor-help underline decoration-dotted decoration-[var(--text-2)] underline-offset-4">{fmt(r.best, 1)}</span>, sort: (r) => r.best, align: 'right' },
-              { key: 'worst', header: 'Worst', title: 'Hover a value to see whose schedule gives it', render: (r) => <span tabIndex={0} title={whose('Worst case', r.worst, r.worstIds)} className="cursor-help underline decoration-dotted decoration-[var(--text-2)] underline-offset-4">{fmt(r.worst, 1)}</span>, sort: (r) => r.worst, align: 'right' },
+              { key: 'best', header: 'Best', title: 'Hover a value to see whose schedule gives it', render: (r) => <Hover title={whose('Best case', r.best, r.bestIds)}>{fmt(r.best, 1)}</Hover>, sort: (r) => r.best, align: 'right' },
+              { key: 'worst', header: 'Worst', title: 'Hover a value to see whose schedule gives it', render: (r) => <Hover title={whose('Worst case', r.worst, r.worstIds)}>{fmt(r.worst, 1)}</Hover>, sort: (r) => r.worst, align: 'right' },
               { key: 'luck', header: 'Schedule luck', render: (r) => <Delta v={r.luck} />, sort: (r) => r.luck, align: 'right' },
             ]}
           />
@@ -117,14 +127,14 @@ export default function Luck() {
       </Grid>
 
       <Grid cols={1}>
-        <Card title="Close games, blowouts & the median" subtitle="Close = decided by 5 points or fewer. Blowout = 30+. Median record = what your weekly score would do against the league median.">
+        <Card title="Close games, blowouts & the median" subtitle="Close = decided by 5 points or fewer. Blowout = 30+. Hover a close or blowout record to see each game, its score and the opponent. Median record = what your weekly score would do against the league median.">
           <DataTable
             initialSort={{ key: 'close', dir: 'desc' }}
             rows={st}
             columns={[
               { key: 'team', header: 'Team', render: (r) => <TeamLabel d={d} id={r.rosterId} />, sort: (r) => tn(a, r.rosterId) },
-              { key: 'close', header: 'Close', render: (r) => `${r.closeW}-${r.closeL}`, sort: (r) => r.closeW - r.closeL, align: 'right' },
-              { key: 'blow', header: 'Blowouts', render: (r) => `${r.blowW}-${r.blowL}`, sort: (r) => r.blowW - r.blowL, align: 'right' },
+              { key: 'close', header: 'Close', title: 'Decided by 5 points or fewer. Hover a record to see the games.', render: (r) => <Hover title={gameList('Close games', r.closeGames)}>{record(r.closeW, r.closeL, r.closeGames)}</Hover>, sort: (r) => r.closeW - r.closeL, align: 'right' },
+              { key: 'blow', header: 'Blowouts', title: 'Decided by 30 points or more. Hover a record to see the games.', render: (r) => <Hover title={gameList('Blowouts', r.blowouts)}>{record(r.blowW, r.blowL, r.blowouts)}</Hover>, sort: (r) => r.blowW - r.blowL, align: 'right' },
               { key: 'med', header: 'vs Median', render: (r) => `${r.medianW}-${r.medianL}`, sort: (r) => r.medianW, align: 'right' },
               { key: 'hl', header: 'High score in a loss', render: (r) => (r.highLoss == null ? '–' : fmt(r.highLoss)), sort: (r) => r.highLoss ?? 0, align: 'right' },
               { key: 'lw', header: 'Low score in a win', render: (r) => (r.lowWin == null ? '–' : fmt(r.lowWin)), sort: (r) => -(r.lowWin ?? 999), align: 'right' },
