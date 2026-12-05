@@ -11,7 +11,7 @@ import { analyzeDraft, outscoredByNext, outscoredPrevious, roundStats, steals, t
 import { analyzeTrades, tradeSummaries } from './trades';
 import { analyzeClaims, biddingWars, faabRate, faabSummaries } from './waivers';
 import { positionPoints, qbStacks, nemeses } from './positions';
-import { projectionRows, teamProjections } from './projections';
+import { playerProjections, projectionRows, teamProjections } from './projections';
 import { loadHistory, ownerRecords, headToHead } from './history';
 import { sum } from './util';
 
@@ -341,6 +341,20 @@ describe('demo league through the real loader', () => {
     expect(prow.length).toBeGreaterThan(1000);
     const tp = teamProjections(d, prow, d.regularWeeks);
     expect(tp).toHaveLength(12);
+    // boom / bust counts: strict thresholds on started weeks that have a projection
+    const stats = playerProjections(prow, 'all', 1);
+    expect(stats.some((x) => x.over150 > 0) && stats.some((x) => x.under50 > 0)).toBe(true);
+    for (const x of stats) {
+      const mine = prow.filter((r) => r.started && r.playerId === x.id);
+      expect(x.n).toBe(mine.length);
+      expect(x.over150).toBe(mine.filter((r) => r.projected > 0 && r.actual > 1.5 * r.projected).length);
+      expect(x.under50).toBe(mine.filter((r) => r.projected > 0 && r.actual < 0.5 * r.projected).length);
+      expect(x.over150 + x.under50).toBeLessThanOrEqual(x.n);
+      expect(x.diff).toBeCloseTo(sum(mine.map((r) => r.actual - r.projected)), 6);
+    }
+    // filtering by team only keeps that team's starts
+    const t1 = playerProjections(prow, 1, 1);
+    expect(sum(t1.map((x) => x.n))).toBe(prow.filter((r) => r.started && r.rosterId === 1).length);
   });
 
   it('history follows previous_league_id', async () => {

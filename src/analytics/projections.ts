@@ -28,6 +28,38 @@ export function projectionRows(d: SeasonData, proj: Projections, weeks: number[]
   return rows;
 }
 
+export interface PlayerProjection {
+  id: string;
+  /** Starts with a projection. */
+  n: number;
+  actual: number;
+  projected: number;
+  diff: number;
+  /** Starts where he scored more than 150% of his projection. */
+  over150: number;
+  /** Starts where he scored less than 50% of his projection. */
+  under50: number;
+}
+
+/**
+ * Per-player projection results over started weeks only. Boom/bust counts need a positive projection to
+ * compare with, and are strict (more than 150%, less than 50%). Players need `minStarts` starts to be listed.
+ */
+export function playerProjections(rows: ProjectionRow[], teamId: number | 'all' = 'all', minStarts = 3): PlayerProjection[] {
+  const m = new Map<string, PlayerProjection>();
+  for (const r of rows) {
+    if (!r.started || (teamId !== 'all' && r.rosterId !== teamId)) continue;
+    const x = m.get(r.playerId) ?? { id: r.playerId, n: 0, actual: 0, projected: 0, diff: 0, over150: 0, under50: 0 };
+    x.n++; x.actual += r.actual; x.projected += r.projected; x.diff = x.actual - x.projected;
+    if (r.projected > 0) {
+      if (r.actual > r.projected * 1.5) x.over150++;
+      if (r.actual < r.projected * 0.5) x.under50++;
+    }
+    m.set(r.playerId, x);
+  }
+  return [...m.values()].filter((x) => x.n >= minStarts);
+}
+
 export interface TeamProjection {
   rosterId: number;
   projectedStarters: number; // sum of projections for the lineup actually started

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { playerProjections } from '../analytics/projections';
 import { fmt, pct, sum } from '../analytics/util';
 import { axis, Chart } from '../components/Chart';
 import { Card, DataTable, Delta, Grid, Note, PlayerLabel, Select, TeamLabel } from '../components/ui';
@@ -15,16 +16,7 @@ export default function Players() {
   const order = [...d.teams].sort((x, y) => sum(Object.values(byTeam.get(y.rosterId) ?? {})) - sum(Object.values(byTeam.get(x.rosterId) ?? {})));
   const proj = a.proj;
 
-  const aggregated = useMemo(() => {
-    const m = new Map<string, { id: string; actual: number; projected: number; n: number }>();
-    for (const r of a.projRows) {
-      if (!r.started || (projTeam !== 'all' && r.rosterId !== projTeam)) continue;
-      const x = m.get(r.playerId) ?? { id: r.playerId, actual: 0, projected: 0, n: 0 };
-      x.actual += r.actual; x.projected += r.projected; x.n++;
-      m.set(r.playerId, x);
-    }
-    return [...m.values()].filter((x) => x.n >= 3).map((x) => ({ ...x, diff: x.actual - x.projected }));
-  }, [a.projRows, projTeam]);
+  const aggregated = useMemo(() => playerProjections(a.projRows, projTeam), [a.projRows, projTeam]);
 
   if (!a.starts.length) return <Note>No scored weeks yet.</Note>;
   const projTeams = projTeam === 'all' ? a.projTeams : a.projTeams.filter((t) => t.rosterId === projTeam);
@@ -142,22 +134,26 @@ export default function Players() {
             </Card>
           </Grid>
           <Grid>
-            <Card title="Biggest overperformers" subtitle="Starters (3+ starts) with the most points above projection.">
+            <Card title="Biggest overperformers" subtitle="Starters (3+ starts) with the most points above projection. Over 150% / Under 50% count the starts where he beat or fell short of his projection by that much.">
               <DataTable dense limit={8} rows={[...aggregated].sort((x, y) => y.diff - x.diff)} columns={[
                 { key: 'p', header: 'Player', render: (r) => <PlayerLabel d={d} id={r.id} /> },
                 { key: 'n', header: 'Starts', render: (r) => r.n, align: 'right' },
                 { key: 'proj', header: 'Proj', render: (r) => fmt(r.projected, 0), align: 'right' },
                 { key: 'act', header: 'Actual', render: (r) => fmt(r.actual, 0), align: 'right' },
                 { key: 'd', header: 'Diff', render: (r) => <Delta v={r.diff} d={0} />, align: 'right' },
+                { key: 'o', header: 'Over 150%', title: 'Starts where he scored more than 150% of his projection', render: (r) => r.over150, sort: (r) => r.over150, align: 'right' },
+                { key: 'u', header: 'Under 50%', title: 'Starts where he scored less than 50% of his projection', render: (r) => r.under50, sort: (r) => r.under50, align: 'right' },
               ]} />
             </Card>
-            <Card title="Biggest underperformers" subtitle="Starters (3+ starts) with the most points below projection.">
+            <Card title="Biggest underperformers" subtitle="Starters (3+ starts) with the most points below projection. Over 150% / Under 50% count the starts where he beat or fell short of his projection by that much.">
               <DataTable dense limit={8} rows={[...aggregated].sort((x, y) => x.diff - y.diff)} columns={[
                 { key: 'p', header: 'Player', render: (r) => <PlayerLabel d={d} id={r.id} /> },
                 { key: 'n', header: 'Starts', render: (r) => r.n, align: 'right' },
                 { key: 'proj', header: 'Proj', render: (r) => fmt(r.projected, 0), align: 'right' },
                 { key: 'act', header: 'Actual', render: (r) => fmt(r.actual, 0), align: 'right' },
                 { key: 'd', header: 'Diff', render: (r) => <Delta v={r.diff} d={0} />, align: 'right' },
+                { key: 'o', header: 'Over 150%', title: 'Starts where he scored more than 150% of his projection', render: (r) => r.over150, sort: (r) => r.over150, align: 'right' },
+                { key: 'u', header: 'Under 50%', title: 'Starts where he scored less than 50% of his projection', render: (r) => r.under50, sort: (r) => r.under50, align: 'right' },
               ]} />
             </Card>
           </Grid>
