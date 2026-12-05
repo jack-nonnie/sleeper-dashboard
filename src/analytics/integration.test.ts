@@ -235,6 +235,30 @@ describe('demo league through the real loader', () => {
     expect(anyWrongStart || anyBench).toBe(true);
   });
 
+  it('pickups report points per dollar (N/A when free) and start decisions after the claim', () => {
+    const dec = analyzeDecisions(d, d.regularWeeks, buildAcquisitionIndex(d).sourceAt);
+    const claims = analyzeClaims(d, d.regularWeeks, dec.weeks);
+    const byKey = new Map(dec.weeks.map((x) => [`${x.week}:${x.rosterId}`, x]));
+    expect(claims.some((c) => !c.bid)).toBe(true);
+    expect(claims.some((c) => (c.bid ?? 0) > 0)).toBe(true);
+    for (const c of claims) {
+      if (!c.bid) expect(c.pointsPerDollar).toBeNull();
+      else expect(c.pointsPerDollar).toBeCloseTo(c.startedPoints / c.bid, 9);
+      expect(c.correctStarts + c.wrongStarts).toBe(c.starts);
+      let ws = 0, ib = 0;
+      for (const w of d.regularWeeks) {
+        if (w < c.txn.leg) continue;
+        const tw = d.byWeek.get(w)?.find((x) => x.rosterId === c.rosterId);
+        if (!tw?.players.includes(c.playerId)) continue;
+        const x = byKey.get(`${w}:${c.rosterId}`)!;
+        if (x.wrongStarts.includes(c.playerId)) ws++;
+        if (x.wrongBenches.includes(c.playerId)) ib++;
+      }
+      expect(c.wrongStarts).toBe(ws);
+      expect(c.incorrectBenches).toBe(ib);
+    }
+  });
+
   it('start decisions agree with perfect lineups', () => {
     const { players, weeks } = analyzeDecisions(d, d.regularWeeks, buildAcquisitionIndex(d).sourceAt);
     const lineups = analyzeLineups(d, d.regularWeeks);

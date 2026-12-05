@@ -1,5 +1,5 @@
 import { playerOf, type SeasonData, type TxnN } from '../data/model';
-import { candidatesFor } from './lineups';
+import { candidatesFor, type WeekDecision } from './lineups';
 import { optimalLineup } from './lineup';
 import { playerWeekIndex } from './trades';
 import { sum } from './util';
@@ -15,8 +15,14 @@ export interface Claim {
   startedPoints: number;
   starts: number;
   ppgStarted: number;
-  /** FAAB spent per started point (null for free claims). */
-  dollarsPerPoint: number | null;
+  /** Started points per FAAB dollar; null (N/A) when nothing was paid ($0 or a free-agent pickup). */
+  pointsPerDollar: number | null;
+  /** Starts (from the claim on) where he was also in that team's perfect lineup. */
+  correctStarts: number;
+  /** Starts where he was not in that team's perfect lineup. */
+  wrongStarts: number;
+  /** Benched weeks where he was in that team's perfect lineup. */
+  incorrectBenches: number;
   losingBids: LosingBid[];
 }
 
@@ -45,15 +51,16 @@ export interface WeekImpact {
 }
 
 /** Group failed claims onto the winning claim for the same player in the same leg. */
-export function analyzeClaims(d: SeasonData, weeks: number[]): Claim[] {
+export function analyzeClaims(d: SeasonData, weeks: number[], decisions: WeekDecision[] = []): Claim[] {
   const idx = playerWeekIndex(d);
+  const decided = new Map(decisions.map((x) => [`${x.week}:${x.rosterId}`, { ws: new Set(x.wrongStarts), wb: new Set(x.wrongBenches) }]));
   const claims: Claim[] = [];
   const waiverTxns = d.transactions.filter((t) => t.type === 'waiver' || t.type === 'free_agent');
   const failed = d.transactions.filter((t) => t.type === 'waiver' && t.status === 'failed');
   for (const t of waiverTxns) {
     if (t.status !== 'complete') continue;
     for (const [pid, rid] of Object.entries(t.adds)) {
-      let weeksHeld = 0, pointsHeld = 0, startedPoints = 0, starts = 0;
+      let weeksHeld = 0, pointsHeld = 0, startedPoints = 0, starts = 0, wrongStarts = 0, incorrectBenches = 0;
       for (const w of weeks) {
         if (w < t.leg) continue;
         const v = idx.get(w, rid);
@@ -61,7 +68,11 @@ export function analyzeClaims(d: SeasonData, weeks: number[]): Claim[] {
         weeksHeld++;
         pointsHeld += v.pts(pid);
         const s = v.started(pid);
-        if (s != null) { startedPoints += s; starts++; }
+        const dec = decided.get(`${w}:${rid}`);
+        if (s != null) {
+          startedPoints += s; starts++;
+          if (dec?.ws.has(pid)) wrongStarts++;
+        } else if (dec?.wb.has(pid)) incorrectBenches++;
       }
       const losers = t.type === 'waiver'
         ? failed.filter((f) => f.leg === t.leg && f.adds[pid] != null && f.adds[pid] !== rid)
@@ -72,7 +83,8 @@ export function analyzeClaims(d: SeasonData, weeks: number[]): Claim[] {
         dropped: Object.entries(t.drops).filter(([, r]) => r === rid).map(([p]) => p),
         weeksHeld, pointsHeld, startedPoints, starts,
         ppgStarted: starts ? startedPoints / starts : 0,
-        dollarsPerPoint: t.bid && startedPoints > 0 ? t.bid / startedPoints : null,
+        pointsPerDollar: t.bid && t.bid > 0 ? startedPoints / t.bid : null,
+        correctStarts: starts - wrongStarts, wrongStarts, incorrectBenches,
         losingBids,
       });
     }

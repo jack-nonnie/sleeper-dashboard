@@ -44,7 +44,7 @@ export class Analytics {
   get trades() { return this.memo('trades', () => analyzeTrades(this.d, this.weeks, this.faabRate, this.decisions.weeks)); }
   get tradeTeams() { return this.memo('tradeTeams', () => tradeSummaries(this.d, this.trades)); }
   get tradeNet() { return this.memo('tradeNet', () => tradeMatrix(this.d, this.trades)); }
-  get claims() { return this.memo('claims', () => analyzeClaims(this.d, this.weeks)); }
+  get claims() { return this.memo('claims', () => analyzeClaims(this.d, this.weeks, this.decisions.weeks)); }
   get faab() { return this.memo('faab', () => faabSummaries(this.d, this.claims)); }
   get wars() { return this.memo('wars', () => biddingWars(this.claims)); }
   get gotAway() { return this.memo('gotAway', () => oneThatGotAway(this.d, this.weeks)); }

@@ -45,8 +45,10 @@ export default function Waivers() {
           { key: 'bid', header: 'Bid', render: (r) => (r.bid == null ? '–' : `$${r.bid}`), sort: (r) => r.bid ?? -1, align: 'right' },
           { key: 'held', header: 'Weeks held', render: (r) => r.weeksHeld, sort: (r) => r.weeksHeld, align: 'right' },
           { key: 'st', header: 'Starts', render: (r) => r.starts, sort: (r) => r.starts, align: 'right' },
+          { key: 'cs', header: 'Correct starts', title: 'Weeks he started and was also in that week\'s perfect lineup for the team that picked him up', render: (r) => `${r.correctStarts}/${r.starts}`, sort: (r) => r.correctStarts, align: 'right' },
+          { key: 'ib', header: 'Incorrect benches', title: 'Weeks he sat on the bench although he was in that week\'s perfect lineup', render: (r) => r.incorrectBenches, sort: (r) => r.incorrectBenches, align: 'right' },
           { key: 'pts', header: 'Started pts', render: (r) => fmt(r.startedPoints), sort: (r) => r.startedPoints, align: 'right' },
-          ...(faabLeague ? [{ key: 'dpp', header: '$ / pt', render: (r: (typeof claims)[number]) => (r.dollarsPerPoint == null ? '–' : fmt(r.dollarsPerPoint, 2)), sort: (r: (typeof claims)[number]) => -(r.dollarsPerPoint ?? 999), align: 'right' as const }] : []),
+          ...(faabLeague ? [{ key: 'ppd', header: 'Pts / $', title: 'Started points per FAAB dollar paid. N/A when nothing was paid ($0 bids and free-agent pickups).', render: (r: (typeof claims)[number]) => (r.pointsPerDollar == null ? 'N/A' : fmt(r.pointsPerDollar, 2)), sort: (r: (typeof claims)[number]) => r.pointsPerDollar ?? -1, align: 'right' as const }] : []),
         ]} />
       </Card>
 
