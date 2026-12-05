@@ -107,6 +107,42 @@ export default function Draft() {
       </Grid>
 
       <Grid>
+        <Card title="Points scored as a starter, by draft round" subtitle="Only points from weeks the player was in the starting lineup of the team that drafted him.">
+          <Chart height={320} option={{
+            grid: { left: 8, right: 16, top: 24, bottom: 8, containLabel: true },
+            xAxis: { type: 'category', data: rounds.map((r) => `R${r.round}`), ...axis() },
+            yAxis: { type: 'value', ...axis() },
+            tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: (ps: unknown) => { const r = rounds[(ps as { dataIndex: number }[])[0].dataIndex]; return `<b>Round ${r.round}</b><br/>${fmt(r.startedPoints, 0)} pts as a starter (${fmt(r.startedPoints / (r.picks || 1))} per pick)<br/>${fmt(r.startedPoints / (r.starts || 1))} per start<br/>${r.picks} picks`; } },
+            series: [{ type: 'bar', barMaxWidth: 28, itemStyle: { color: SERIES[0], borderRadius: [4, 4, 0, 0] }, data: rounds.map((r) => +r.startedPoints.toFixed(1)), label: { show: true, position: 'top', color: TEXT_2, fontSize: 10, formatter: (p: unknown) => fmt((p as { value: number }).value, 0) } }],
+          }} />
+        </Card>
+        <Card title="Starts by draft round" subtitle="Games started for the team that drafted the player, by the round he was taken in.">
+          <Chart height={320} option={{
+            grid: { left: 8, right: 16, top: 24, bottom: 8, containLabel: true },
+            xAxis: { type: 'category', data: rounds.map((r) => `R${r.round}`), ...axis() },
+            yAxis: { type: 'value', ...axis() },
+            tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: (ps: unknown) => { const r = rounds[(ps as { dataIndex: number }[])[0].dataIndex]; return `<b>Round ${r.round}</b><br/>${r.starts} starts (${fmt(r.starts / (r.picks || 1))} per pick)<br/>${r.picks} picks`; } },
+            series: [{ type: 'bar', barMaxWidth: 28, itemStyle: { color: SERIES[1], borderRadius: [4, 4, 0, 0] }, data: rounds.map((r) => r.starts), label: { show: true, position: 'top', color: TEXT_2, fontSize: 10 } }],
+          }} />
+        </Card>
+      </Grid>
+      <Card title="Starter value by draft round" subtitle="Per round: what the drafted players gave the team that drafted them, counting only weeks they started.">
+        <DataTable
+          dense
+          rows={rounds}
+          columns={[
+            { key: 'r', header: 'Round', render: (r) => `R${r.round}`, sort: (r) => r.round },
+            { key: 'n', header: 'Picks', render: (r) => r.picks, sort: (r) => r.picks, align: 'right' },
+            { key: 'sp', header: 'Started pts', render: (r) => fmt(r.startedPoints, 0), sort: (r) => r.startedPoints, align: 'right' },
+            { key: 'spp', header: 'Pts / pick', render: (r) => fmt(r.startedPoints / (r.picks || 1)), sort: (r) => r.startedPoints / (r.picks || 1), align: 'right' },
+            { key: 'st', header: 'Starts', render: (r) => r.starts, sort: (r) => r.starts, align: 'right' },
+            { key: 'stp', header: 'Starts / pick', render: (r) => fmt(r.starts / (r.picks || 1)), sort: (r) => r.starts / (r.picks || 1), align: 'right' },
+            { key: 'pps', header: 'Pts / start', render: (r) => (r.starts ? fmt(r.startedPoints / r.starts) : '–'), sort: (r) => (r.starts ? r.startedPoints / r.starts : 0), align: 'right' },
+          ]}
+        />
+      </Card>
+
+      <Grid>
         <Card title="Draft steals" subtitle="Players who out-scored the players drafted around them at the same position.">
           <PickTable rows={topSteals} label={pickLabel} />
         </Card>

@@ -15,6 +15,8 @@ export interface PickResult {
   over: number;
   /** Points this player scored while *starting* for the team that drafted him. */
   forDrafter: number;
+  /** Games he started for the team that drafted him. */
+  startsForDrafter: number;
   stillOnTeam: boolean;
   stillInLeague: boolean;
 }
@@ -29,7 +31,7 @@ export function analyzeDraft(
   const picks = d.picks;
   if (!picks.length) return [];
   const teamsN = Math.max(d.teams.length, 8);
-  const forDrafter = new Map(contribs.map((c) => [`${c.rosterId}:${c.playerId}`, c.points]));
+  const forDrafter = new Map(contribs.map((c) => [`${c.rosterId}:${c.playerId}`, c]));
   const rosterHas = new Map(d.rosters.map((r) => [r.roster_id, new Set(r.players ?? [])]));
   const allRostered = new Set(d.rosters.flatMap((r) => r.players ?? []));
   const info = picks.map((p) => {
@@ -49,7 +51,8 @@ export function analyzeDraft(
     return {
       pick: me.p, name: me.name, pos: me.pos, points: me.pts, ppg: me.ppg, weeksRostered: me.wk,
       expected, over: me.pts - expected,
-      forDrafter: forDrafter.get(`${me.p.rosterId}:${me.p.playerId}`) ?? 0,
+      forDrafter: forDrafter.get(`${me.p.rosterId}:${me.p.playerId}`)?.points ?? 0,
+      startsForDrafter: forDrafter.get(`${me.p.rosterId}:${me.p.playerId}`)?.starts ?? 0,
       stillOnTeam: rosterHas.get(me.p.rosterId)?.has(me.p.playerId) ?? false,
       stillInLeague: allRostered.has(me.p.playerId),
     };
@@ -116,6 +119,10 @@ export interface RoundStat {
   avgPoints: number;
   avgPpg: number;
   totalPoints: number;
+  /** Points scored while starting for the team that drafted the player. */
+  startedPoints: number;
+  /** Games started for the team that drafted the player. */
+  starts: number;
   byPos: Record<string, number>; // avg points per pick at that position in this round
 }
 
@@ -127,7 +134,7 @@ export function roundStats(rows: PickResult[]): RoundStat[] {
     for (const pos of new Set(rs.map((r) => r.pos))) byPos[pos] = mean(rs.filter((r) => r.pos === pos).map((r) => r.points));
     return {
       round, picks: rs.length, avgPoints: mean(rs.map((r) => r.points)), avgPpg: mean(rs.map((r) => r.ppg)),
-      totalPoints: sum(rs.map((r) => r.points)), byPos,
+      totalPoints: sum(rs.map((r) => r.points)), startedPoints: sum(rs.map((r) => r.forDrafter)), starts: sum(rs.map((r) => r.startsForDrafter)), byPos,
     };
   });
 }

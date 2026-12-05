@@ -193,6 +193,17 @@ describe('demo league through the real loader', () => {
     expect(sum(players.map((p) => p.points))).toBeCloseTo(sum(contrib.map((c) => c.points)), 4);
   });
 
+  it('started points and starts by draft round match the contributions of the drafting team', () => {
+    const contrib = contributions(startRows(d, d.regularWeeks));
+    const rows = analyzeDraft(d, playerTotals(d, d.regularWeeks), contrib);
+    const rounds = roundStats(rows);
+    const drafted = new Set(d.picks.map((p) => `${p.rosterId}:${p.playerId}`));
+    const mine = contrib.filter((c) => drafted.has(`${c.rosterId}:${c.playerId}`));
+    expect(sum(rounds.map((r) => r.startedPoints))).toBeCloseTo(sum(mine.map((c) => c.points)), 6);
+    expect(sum(rounds.map((r) => r.starts))).toBe(sum(mine.map((c) => c.starts)));
+    for (const r of rounds) expect(r.startedPoints).toBeLessThanOrEqual(r.totalPoints + 1e-6);
+  });
+
   it('neighbor comparisons only list picks that beat / lost to all three neighbors at the position', () => {
     const rows = analyzeDraft(d, playerTotals(d, d.regularWeeks), contributions(startRows(d, d.regularWeeks)));
     const byPos = (pos: string) => rows.filter((r) => r.pos === pos).sort((a, b) => a.pick.pickNo - b.pick.pickNo);
