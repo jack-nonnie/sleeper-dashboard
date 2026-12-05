@@ -4,7 +4,7 @@ import { axis, Chart } from '../components/Chart';
 import { heatmap } from '../components/charts';
 import { Card, DataTable, Grid, Note, Select, TeamLabel } from '../components/ui';
 import { tn, useDash } from '../state';
-import { MUTED, SERIES, TEXT, TEXT_2 } from '../theme';
+import { MUTED, RED_GREEN, SERIES, TEXT, TEXT_2 } from '../theme';
 
 export default function Weekly() {
   const { a } = useDash();
@@ -50,9 +50,9 @@ export default function Weekly() {
         </Card>
       </Grid>
 
-      <Card title="Weekly scores" subtitle="Color = that week's rank among all teams (bright = top scorer). Numbers are points.">
+      <Card title="Weekly scores" subtitle="Color = that week's rank among all teams: green is a top score, red is a bottom score, gray is the middle of the pack. Numbers are points.">
         <Chart height={Math.max(320, n * 30 + 80)} option={heatmap({
-          xs: weeks.map((w) => `W${w}`), ys: d.teams.map((t) => t.name), min: 1, max: n, colors: ['#cce3fd', '#6aabf1', '#2370cd', '#1757ac', '#0e3d7e'], darkText: (t) => t < 0.4,
+          xs: weeks.map((w) => `W${w}`), ys: d.teams.map((t) => t.name), min: 1, max: n, colors: [...RED_GREEN].reverse(),
           cells: d.teams.flatMap((t, y) => weeks.map((w, x) => {
             const r = st.find((s) => s.rosterId === t.rosterId)?.weekly.find((k) => k.week === w);
             return [x, y, r ? r.rank : null, r ? String(Math.round(r.pts)) : ''] as [number, number, number | null, string];

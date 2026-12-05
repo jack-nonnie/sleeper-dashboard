@@ -9,7 +9,7 @@ import { Card, DataTable, Grid, Note, Select } from '../components/ui';
 import { demoSource } from '../data/demo';
 import type { SleeperBracketMatch } from '../api/types';
 import { useDash } from '../state';
-import { DIV, SERIES, TEXT, TEXT_2 } from '../theme';
+import { RED_GREEN, SERIES, TEXT, TEXT_2 } from '../theme';
 
 const short = (s: string) => (s.length > 12 ? `${s.slice(0, 11)}…` : s);
 
@@ -85,9 +85,9 @@ export default function History() {
         }} />
       </Card>
 
-      <Card title="All-time head-to-head" subtitle="Row manager's win % against column manager across every matchup (regular season and playoffs). Red = loses more than wins, blue = wins more. Hover for the record.">
+      <Card title="All-time head-to-head" subtitle="Row manager's win % against column manager across every matchup (regular season and playoffs). Green = wins more, red = loses more, gray = even. Hover for the record.">
         <Chart height={Math.max(340, names.length * 32 + 90)} option={heatmap({
-          xs: names.map(short), ys: names, min: 0, max: 1, colors: DIV, xLabelRotate: 40,
+          xs: names.map(short), ys: names, min: 0, max: 1, colors: RED_GREEN, xLabelRotate: 40,
           cells: h2h.wins.flatMap((row, y) => row.map((w, x) => {
             const l = h2h.wins[x][y];
             const g = w + l;
