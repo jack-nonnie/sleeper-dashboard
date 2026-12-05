@@ -148,36 +148,164 @@ export function PlayerLabel({ d, id }: { d: Pick<SeasonData, 'players'>; id: str
 }
 
 /**
- * Labelled dropdown used everywhere a single choice is needed. It is a native <select> (so it stays
- * keyboard and screen-reader friendly and opens a proper list on phones) wrapped in a bordered field
- * with an inline caption, a chevron, a hover state and a focus ring.
+ * Labelled dropdown used everywhere a single choice is needed. A button shows the current choice and
+ * opens a listbox in a portal (so nothing clips it): the selected row has a check mark, the list scrolls
+ * when long, and a search box appears when there are many options. Fully keyboard operable (Up/Down,
+ * Home/End, Enter/Space, Esc, type to jump) and exposed to screen readers as a combobox + listbox.
  */
+const SEARCH_AFTER = 8;
 export function Select<T extends string | number>({ label, value, onChange, options, disabled, width = 220 }: {
   label: string; value: T; onChange: (v: T) => void;
   options: { value: T; label: string }[]; disabled?: boolean;
   /** Max width in px of the selected text; longer names are truncated. */
   width?: number;
 }) {
+  const btn = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const typed = useRef({ text: '', at: 0 });
+  const uid = useId();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [active, setActive] = useState(0);
+  const searchable = options.length > SEARCH_AFTER;
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return q ? options.filter((o) => o.label.toLowerCase().includes(q)) : options;
+  }, [options, query]);
+  const selected = options.find((o) => o.value === value);
+
+  const openList = () => {
+    if (disabled) return;
+    setQuery('');
+    setActive(Math.max(0, options.findIndex((o) => o.value === value)));
+    setOpen(true);
+  };
+  const close = (refocus = true) => {
+    setOpen(false);
+    if (refocus) btn.current?.focus();
+  };
+  const choose = (i: number) => {
+    const o = shown[i];
+    if (!o) return;
+    onChange(o.value);
+    close();
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    if (searchable) search.current?.focus();
+    const down = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (btn.current?.contains(t) || panel.current?.contains(t)) return;
+      setOpen(false);
+    };
+    document.addEventListener('mousedown', down);
+    return () => document.removeEventListener('mousedown', down);
+  }, [open, searchable]);
+  // Keep the highlighted row visible while moving with the keyboard.
+  useEffect(() => {
+    if (open) list.current?.children[active]?.scrollIntoView({ block: 'nearest' });
+  }, [open, active, shown]);
+
+  const move = (i: number) => setActive(Math.max(0, Math.min(shown.length - 1, i)));
+  const onKey = (e: React.KeyboardEvent) => {
+    if (!open) {
+      if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) { e.preventDefault(); openList(); }
+      return;
+    }
+    switch (e.key) {
+      case 'ArrowDown': e.preventDefault(); move(active + 1); break;
+      case 'ArrowUp': e.preventDefault(); move(active - 1); break;
+      case 'Home': if (!searchable) { e.preventDefault(); move(0); } break;
+      case 'End': if (!searchable) { e.preventDefault(); move(shown.length - 1); } break;
+      case 'Enter': e.preventDefault(); choose(active); break;
+      case ' ': if (!searchable) { e.preventDefault(); choose(active); } break;
+      case 'Escape': e.preventDefault(); e.stopPropagation(); close(); break;
+      case 'Tab': setOpen(false); break;
+      default:
+        // Type-to-jump when there is no search box.
+        if (!searchable && e.key.length === 1 && !e.ctrlKey && !e.metaKey) {
+          const now = Date.now();
+          const t = typed.current;
+          t.text = now - t.at > 700 ? e.key.toLowerCase() : t.text + e.key.toLowerCase();
+          t.at = now;
+          const i = shown.findIndex((o) => o.label.toLowerCase().startsWith(t.text));
+          if (i >= 0) setActive(i);
+        }
+    }
+  };
+
   return (
-    <label className={`group relative inline-flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] py-1 pl-3 pr-2 text-xs transition-colors focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent)]/30 ${disabled ? 'opacity-50' : 'hover:border-[#4a4a4a]'}`}>
-      <span className="select-none whitespace-nowrap text-[11px] font-medium uppercase tracking-wide text-[var(--text-2)]">{label}</span>
-      <select
+    <div className="relative inline-flex">
+      <button
+        ref={btn}
+        type="button"
+        role="combobox"
+        aria-label={`${label}: ${selected?.label ?? ''}`}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? `${uid}-list` : undefined}
+        aria-activedescendant={open && !searchable && shown[active] ? `${uid}-${active}` : undefined}
         disabled={disabled}
-        aria-label={label}
-        value={String(value)}
-        onChange={(e) => {
-          const o = options.find((x) => String(x.value) === e.target.value);
-          if (o) onChange(o.value);
-        }}
-        style={{ maxWidth: width }}
-        className="cursor-pointer appearance-none truncate bg-transparent py-0.5 pr-5 text-[13px] font-medium text-[var(--text)] outline-none disabled:cursor-not-allowed"
+        onClick={() => (open ? close(false) : openList())}
+        onKeyDown={onKey}
+        className={`group inline-flex items-center gap-2 rounded-lg border bg-[var(--surface-2)] py-1 pl-3 pr-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 ${open ? 'border-[var(--accent)]' : 'border-[var(--border)]'} ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:border-[#4a4a4a]'}`}
       >
-        {options.map((o) => <option key={String(o.value)} value={String(o.value)}>{o.label}</option>)}
-      </select>
-      <svg aria-hidden viewBox="0 0 12 12" className="pointer-events-none absolute right-2.5 h-3 w-3 text-[var(--text-2)] transition-colors group-hover:text-[var(--text)]">
-        <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    </label>
+        <span className="select-none whitespace-nowrap text-[11px] font-medium uppercase tracking-wide text-[var(--text-2)]">{label}</span>
+        <span style={{ maxWidth: width }} className="truncate py-0.5 text-[13px] font-medium text-[var(--text)]">{selected?.label ?? '—'}</span>
+        <svg aria-hidden viewBox="0 0 12 12" className={`h-3 w-3 shrink-0 text-[var(--text-2)] transition-transform group-hover:text-[var(--text)] ${open ? 'rotate-180' : ''}`}>
+          <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {open && btn.current && (
+        <Floating anchor={btn.current} align="start" minWidth={180} panelRef={panel} className="max-w-[calc(100vw-16px)]">
+          <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-[13px] shadow-xl shadow-black/50">
+            {searchable && (
+              <div className="border-b border-[var(--border)] p-1.5">
+                <input
+                  ref={search}
+                  value={query}
+                  onChange={(e) => { setQuery(e.target.value); setActive(0); }}
+                  onKeyDown={onKey}
+                  placeholder={`Search ${label.toLowerCase()}…`}
+                  role="combobox"
+                  aria-label={`Search ${label}`}
+                  aria-expanded
+                  aria-controls={`${uid}-list`}
+                  aria-activedescendant={shown[active] ? `${uid}-${active}` : undefined}
+                  className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-[13px] text-[var(--text)] outline-none placeholder:text-[var(--text-2)] focus:border-[var(--accent)]"
+                />
+              </div>
+            )}
+            <ul ref={list} id={`${uid}-list`} role="listbox" aria-label={label} className="max-h-72 overflow-y-auto py-1">
+              {shown.map((o, i) => {
+                const isSel = o.value === value;
+                return (
+                  <li
+                    key={String(o.value)}
+                    id={`${uid}-${i}`}
+                    role="option"
+                    aria-selected={isSel}
+                    onMouseEnter={() => setActive(i)}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => choose(i)}
+                    className={`flex cursor-pointer items-center gap-2 px-3 py-1.5 sm:py-1 ${i === active ? 'bg-[var(--accent)]/20' : ''} ${isSel ? 'font-semibold text-[var(--text)]' : 'text-[var(--text)]'}`}
+                  >
+                    <svg aria-hidden viewBox="0 0 12 12" className={`h-3 w-3 shrink-0 text-[var(--accent)] ${isSel ? '' : 'invisible'}`}>
+                      <path d="m2.5 6.5 2.5 2.5 4.5-5.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                    <span className="whitespace-nowrap">{o.label}</span>
+                  </li>
+                );
+              })}
+              {!shown.length && <li className="px-3 py-2 text-xs text-[var(--text-2)]">No matches</li>}
+            </ul>
+          </div>
+        </Floating>
+      )}
+    </div>
   );
 }
 
