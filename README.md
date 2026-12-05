@@ -23,7 +23,7 @@ Share links look like `?league=<id>&tab=luck&scope=all`.
 | Overview | Standings with record, PF/PA, expected wins, luck, perfect-lineup points, efficiency, power rank |
 | Luck & schedule | Luck vs skill, expected wins, schedule-swap grid, schedule luck, close games, record vs median, alternate standings |
 | Lineups | Record if everyone started their perfect roster, efficiency heatmap, bad starts and the points they cost, benched-but-should-have-started lists |
-| Roster sources | % of points and starts from draft / waiver / free agent / trade (and keeper, carried over), top contributors per source |
+| Roster sources | % of points and starts from draft / waiver / free agent / trade (and keeper, carried over), top contributors per source and team, with each player's wrong starts / wrongly benched weeks vs. the perfect lineup |
 | Draft | Points by round, steals and busts, draft grade, retention, draft board (auction: points per dollar) |
 | Trades | Points and starts each traded player gave his new team, PPG before vs after, hindsight grade, who trades with whom |
 | Waivers & FAAB | Best pickups, points per FAAB dollar, bidding wars, **bid regret** (what a losing bidder would have gotten had the claim gone to them), players dropped who thrived elsewhere |

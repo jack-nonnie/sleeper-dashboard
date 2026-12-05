@@ -1,7 +1,7 @@
 import type { Projections, SeasonData, StatPoints } from '../data/model';
-import { contributions, sourceSplits, startRows } from './acquisition';
+import { buildAcquisitionIndex, contributions, sourceSplits, startRows } from './acquisition';
 import { analyzeDraft } from './draft';
-import { analyzeLineups, summarizeLineups, swapLeaders } from './lineups';
+import { analyzeDecisions, analyzeLineups, summarizeLineups, swapLeaders } from './lineups';
 import { playerTotals } from './players';
 import { nemeses, nflExposure, positionPoints, qbStacks } from './positions';
 import { projectionRows, teamProjections } from './projections';
@@ -34,6 +34,7 @@ export class Analytics {
   get lineupSummary() { return this.memo('lineupSummary', () => summarizeLineups(this.lineups, this.teamIds)); }
   get swaps() { return this.memo('swaps', () => this.lineups.flatMap((l) => l.swaps)); }
   get swapLeaders() { return this.memo('swapLeaders', () => swapLeaders(this.swaps)); }
+  get decisions() { return this.memo('decisions', () => analyzeDecisions(this.d, this.weeks, buildAcquisitionIndex(this.d).sourceAt)); }
   get starts() { return this.memo('starts', () => startRows(this.d, this.weeks)); }
   get splits() { return this.memo('splits', () => sourceSplits(this.d, this.starts)); }
   get contribs() { return this.memo('contribs', () => contributions(this.starts)); }

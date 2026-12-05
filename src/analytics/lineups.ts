@@ -1,4 +1,4 @@
-import { playerOf, type SeasonData, type TeamWeek } from '../data/model';
+import { playerOf, type SeasonData, type Source, type TeamWeek } from '../data/model';
 import { optimalLineup, type Candidate } from './lineup';
 import { sum } from './util';
 
@@ -155,4 +155,81 @@ export function swapLeaders(swaps: Swap[]) {
   const top = (m: Map<string, { id: string; count: number; points: number }>) =>
     [...m.values()].sort((a, b) => b.points - a.points);
   return { benched: top(benched), started: top(started) };
+}
+
+/** One team-week: who was started although the perfect lineup wouldn't have, and who sat although it would have used him. */
+export interface WeekDecision {
+  week: number;
+  rosterId: number;
+  wrongStarts: string[];
+  wrongBenches: string[];
+}
+
+/** One player on one team: how often the start/sit call on him agreed with that team's perfect lineup. */
+export interface PlayerDecision {
+  rosterId: number;
+  playerId: string;
+  /** How the team acquired him (as of the last week he was on its roster). */
+  source: Source;
+  /** Weeks on this team's roster. */
+  weeks: number;
+  starts: number;
+  /** Started points for this team. */
+  points: number;
+  /** Started, but not in that week's perfect lineup. */
+  wrongStarts: number;
+  /** Benched, although he was in that week's perfect lineup. */
+  wrongBenches: number;
+}
+
+/** Tiny bonus for the manager's actual starters so equally good lineups never count against them. */
+const TIE_BONUS = 1e-6;
+
+/**
+ * Compares every team-week's actual lineup with its perfect lineup.
+ * Ties go to the manager: a starter is only "wrong" if a strictly better lineup existed.
+ */
+export function analyzeDecisions(
+  d: SeasonData,
+  weeks: number[],
+  sourceAt: (rosterId: number, playerId: string, week: number) => Source,
+): { players: PlayerDecision[]; weeks: WeekDecision[] } {
+  const players = new Map<string, PlayerDecision & { last: number }>();
+  const weekRows: WeekDecision[] = [];
+  for (const w of weeks) {
+    for (const tw of d.byWeek.get(w) ?? []) {
+      const started = new Set(tw.starters.filter((id) => id && id !== '0'));
+      const pool = candidatesFor(d, tw).map((c) => ({ ...c, points: c.points + (started.has(c.id) ? TIE_BONUS : 0) }));
+      const best = new Set(optimalLineup(d.slots, pool).assignment.filter((x): x is string => !!x));
+      const wrongStarts: string[] = [];
+      const wrongBenches: string[] = [];
+      tw.starters.forEach((id, i) => {
+        if (!id || id === '0') return;
+        const rec = ensure(players, tw.rosterId, id);
+        rec.starts++;
+        rec.points += tw.startersPoints[i] ?? tw.playersPoints[id] ?? 0;
+        if (!best.has(id)) { rec.wrongStarts++; wrongStarts.push(id); }
+      });
+      for (const id of tw.players) {
+        if (!id || id === '0') continue;
+        const rec = ensure(players, tw.rosterId, id);
+        rec.weeks++;
+        rec.last = w;
+        if (!started.has(id) && best.has(id)) { rec.wrongBenches++; wrongBenches.push(id); }
+      }
+      weekRows.push({ week: w, rosterId: tw.rosterId, wrongStarts, wrongBenches });
+    }
+  }
+  const out = [...players.values()].map(({ last, ...p }) => ({ ...p, source: sourceAt(p.rosterId, p.playerId, last) }));
+  return { players: out, weeks: weekRows };
+}
+
+function ensure(m: Map<string, PlayerDecision & { last: number }>, rosterId: number, playerId: string) {
+  const k = `${rosterId}:${playerId}`;
+  let r = m.get(k);
+  if (!r) {
+    r = { rosterId, playerId, source: 'carried', weeks: 0, starts: 0, points: 0, wrongStarts: 0, wrongBenches: 0, last: 0 };
+    m.set(k, r);
+  }
+  return r;
 }

@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { SOURCES } from '../analytics/acquisition';
 import { fmt, pct, sum } from '../analytics/util';
 import { axis, Chart } from '../components/Chart';
-import { Card, DataTable, Grid, Note, PlayerLabel, Segmented, TeamLabel } from '../components/ui';
+import { Card, DataTable, Empty, Grid, Note, PlayerLabel, Segmented, TeamLabel } from '../components/ui';
 import { SOURCE_LABEL, type Source } from '../data/model';
 import { tn, useDash } from '../state';
 import { SOURCE_COLOR, TEXT } from '../theme';
@@ -13,6 +13,12 @@ export default function Sources() {
   const splits = a.splits;
   const used = SOURCES.filter((s) => splits.some((x) => x.points[s] > 0));
   const [filter, setFilter] = useState<Source | 'all'>('all');
+  const [teamId, setTeamId] = useState<number | 'all'>('all');
+  const rows = useMemo(
+    () => a.decisions.players.filter((p) => (p.starts > 0 || p.wrongBenches > 0)
+      && (filter === 'all' || p.source === filter) && (teamId === 'all' || p.rosterId === teamId)),
+    [a, filter, teamId],
+  );
   if (!a.starts.length) return <Note>No scored weeks yet.</Note>;
   const order = [...splits].sort((x, y) => (y.points.draft / (y.totalPoints || 1)) - (x.points.draft / (x.totalPoints || 1)));
   const names = order.map((s) => tn(a, s.rosterId));
@@ -42,8 +48,6 @@ export default function Sources() {
       data: order.map((r) => { const tot = kind === 'points' ? r.totalPoints : r.totalStarts; return tot ? +(r[kind][s] / tot).toFixed(4) : 0; }),
     })),
   });
-
-  const rows = a.contribs.filter((c) => filter === 'all' || c.source === filter).slice(0, 200);
 
   return (
     <div className="space-y-4">
@@ -79,17 +83,35 @@ export default function Sources() {
 
       <Card
         title="Top contributors"
-        subtitle="Started points per player for the team that rostered him (a traded player counts separately for each team)."
-        right={<Segmented value={filter} onChange={setFilter} options={[{ value: 'all', label: 'All' }, ...used.map((s) => ({ value: s, label: SOURCE_LABEL[s] }))]} />}
+        subtitle="Started points per player for the team that rostered him (a traded player counts separately for each team). Wrong starts / wrongly benched compare each week's lineup with that team's perfect lineup (flex slots included, so counts can exceed the same-position bad starts on the Lineups tab); ties go to the manager."
+        right={
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2 text-xs text-[var(--text-2)]">
+              Team
+              <select
+                className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-xs text-[var(--text)]"
+                value={teamId}
+                onChange={(e) => setTeamId(e.target.value === 'all' ? 'all' : Number(e.target.value))}
+                aria-label="Filter top contributors by team"
+              >
+                <option value="all">All teams</option>
+                {d.teams.map((t) => <option key={t.rosterId} value={t.rosterId}>{t.name}</option>)}
+              </select>
+            </label>
+            <Segmented value={filter} onChange={setFilter} options={[{ value: 'all', label: 'All' }, ...used.map((s) => ({ value: s, label: SOURCE_LABEL[s] }))]} />
+          </div>
+        }
       >
-        <DataTable dense limit={15} rows={rows} columns={[
+        {rows.length === 0 ? <Empty>No players for this selection.</Empty> : <DataTable key={`${filter}-${teamId}`} dense limit={15} initialSort={{ key: 'pts', dir: 'desc' }} rows={rows} columns={[
           { key: 'p', header: 'Player', render: (r) => <PlayerLabel d={d} id={r.playerId} /> },
           { key: 't', header: 'Team', render: (r) => <TeamLabel d={d} id={r.rosterId} /> },
           { key: 's', header: 'Source', render: (r) => SOURCE_LABEL[r.source] },
           { key: 'pts', header: 'Started pts', render: (r) => fmt(r.points), sort: (r) => r.points, align: 'right' },
           { key: 'n', header: 'Starts', render: (r) => r.starts, sort: (r) => r.starts, align: 'right' },
-          { key: 'pps', header: 'Pts/start', render: (r) => fmt(r.points / r.starts), sort: (r) => r.points / r.starts, align: 'right' },
-        ]} />
+          { key: 'pps', header: 'Pts/start', render: (r) => (r.starts ? fmt(r.points / r.starts) : '–'), sort: (r) => (r.starts ? r.points / r.starts : -1), align: 'right' },
+          { key: 'ws', header: 'Wrong starts', title: 'Weeks he was started although he was not in that team\'s perfect lineup', render: (r) => r.wrongStarts, sort: (r) => r.wrongStarts, align: 'right' },
+          { key: 'wb', header: 'Wrongly benched', title: 'Weeks he sat on the bench although he was in that team\'s perfect lineup', render: (r) => r.wrongBenches, sort: (r) => r.wrongBenches, align: 'right' },
+        ]} />}
       </Card>
     </div>
   );

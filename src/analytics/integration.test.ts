@@ -3,7 +3,8 @@ import { demoPlayers, demoSource, DEMO_LEAGUE_ID, demoProjections } from '../dat
 import { loadSeason } from '../data/loadSeason';
 import type { SeasonData } from '../data/model';
 import { computeStandings, scheduleLuck, scheduleSwap, sortStandings } from './standings';
-import { analyzeLineups, summarizeLineups } from './lineups';
+import { analyzeDecisions, analyzeLineups, summarizeLineups } from './lineups';
+import { buildAcquisitionIndex } from './acquisition';
 import { contributions, sourceSplits, startRows } from './acquisition';
 import { playerTotals } from './players';
 import { analyzeDraft, roundStats, steals, teamDrafts } from './draft';
@@ -160,6 +161,36 @@ describe('demo league through the real loader', () => {
       }
     }
     expect(faabSummaries(d, claims)).toHaveLength(12);
+  });
+
+  it('start decisions agree with perfect lineups', () => {
+    const { players, weeks } = analyzeDecisions(d, d.regularWeeks, buildAcquisitionIndex(d).sourceAt);
+    const lineups = analyzeLineups(d, d.regularWeeks);
+    const byKey = new Map(lineups.map((r) => [`${r.week}:${r.rosterId}`, r]));
+    let anyWrong = false;
+    for (const wk of weeks) {
+      const tw = d.byWeek.get(wk.week)!.find((t) => t.rosterId === wk.rosterId)!;
+      const row = byKey.get(`${wk.week}:${wk.rosterId}`)!;
+      for (const id of wk.wrongStarts) expect(tw.starters).toContain(id);
+      for (const id of wk.wrongBenches) {
+        expect(tw.players).toContain(id);
+        expect(tw.starters).not.toContain(id);
+      }
+      // swapping every wrong start for every wrongly benched player recovers the gap to the perfect lineup
+      const pts = (id: string) => tw.playersPoints[id] ?? 0;
+      const gain = sum(wk.wrongBenches.map(pts)) - sum(wk.wrongStarts.map(pts));
+      expect(gain).toBeCloseTo(row.optimal - row.actual, 4);
+      if (row.optimal - row.actual < 1e-9) expect(wk.wrongStarts).toHaveLength(0);
+      if (wk.wrongStarts.length) anyWrong = true;
+      expect(wk.wrongStarts.length).toBe(wk.wrongBenches.length);
+    }
+    expect(anyWrong).toBe(true);
+    // per-player tallies add up to the per-week lists and to the start rows
+    expect(sum(players.map((p) => p.wrongStarts))).toBe(sum(weeks.map((w) => w.wrongStarts.length)));
+    expect(sum(players.map((p) => p.wrongBenches))).toBe(sum(weeks.map((w) => w.wrongBenches.length)));
+    const contrib = contributions(startRows(d, d.regularWeeks));
+    expect(sum(players.map((p) => p.starts))).toBe(sum(contrib.map((c) => c.starts)));
+    expect(sum(players.map((p) => p.points))).toBeCloseTo(sum(contrib.map((c) => c.points)), 4);
   });
 
   it('positions, stacks, nemesis, projections', () => {
