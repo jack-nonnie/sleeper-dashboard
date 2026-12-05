@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { demoPlayers, demoSource, DEMO_LEAGUE_ID, demoProjections } from '../data/demo';
 import { loadSeason } from '../data/loadSeason';
 import type { SeasonData } from '../data/model';
-import { computeStandings, scheduleSwap, sortStandings } from './standings';
+import { computeStandings, scheduleLuck, scheduleSwap, sortStandings } from './standings';
 import { analyzeLineups, summarizeLineups } from './lineups';
 import { contributions, sourceSplits, startRows } from './acquisition';
 import { playerTotals } from './players';
@@ -49,6 +49,29 @@ describe('demo league through the real loader', () => {
       const s = st.find((x) => x.rosterId === id)!;
       expect(sw.wins[i][i]).toBe(s.w + s.t / 2);
     });
+  });
+
+  it('schedule luck names the schedules behind each best and worst record', () => {
+    const sw = scheduleSwap(d, d.regularWeeks);
+    const rows = scheduleLuck(sw);
+    expect(rows).toHaveLength(12);
+    for (const r of rows) {
+      const i = sw.ids.indexOf(r.rosterId);
+      const winsOn = (id: number) => sw.wins[i][sw.ids.indexOf(id)];
+      expect(r.bestIds.length).toBeGreaterThan(0);
+      expect(r.worstIds.length).toBeGreaterThan(0);
+      // never the team's own schedule, and every named schedule really produces that record
+      expect(r.bestIds).not.toContain(r.rosterId);
+      expect(r.worstIds).not.toContain(r.rosterId);
+      for (const id of r.bestIds) expect(winsOn(id)).toBe(r.best);
+      for (const id of r.worstIds) expect(winsOn(id)).toBe(r.worst);
+      // ...and no other schedule beats the best or undercuts the worst
+      for (const id of sw.ids.filter((x) => x !== r.rosterId)) {
+        expect(winsOn(id)).toBeLessThanOrEqual(r.best);
+        expect(winsOn(id)).toBeGreaterThanOrEqual(r.worst);
+      }
+      expect(r.luck).toBeCloseTo(r.actual - r.avgOther, 9);
+    }
   });
 
   it('optimal lineup is >= actual and tracks the generator ppts', () => {

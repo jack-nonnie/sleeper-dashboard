@@ -5,7 +5,7 @@ import { analyzeLineups, summarizeLineups, swapLeaders } from './lineups';
 import { playerTotals } from './players';
 import { nemeses, nflExposure, positionPoints, qbStacks } from './positions';
 import { projectionRows, teamProjections } from './projections';
-import { computeStandings, powerRankings, scheduleSwap } from './standings';
+import { computeStandings, powerRankings, scheduleLuck, scheduleSwap } from './standings';
 import { analyzeTrades, tradeMatrix, tradeSummaries } from './trades';
 import { analyzeClaims, biddingWars, faabSummaries, oneThatGotAway } from './waivers';
 import { weeklyAwards, rankByWeek } from './weekly';
@@ -29,6 +29,7 @@ export class Analytics {
   get standings() { return this.memo('standings', () => computeStandings(this.d, this.weeks)); }
   get power() { return this.memo('power', () => powerRankings(this.standings)); }
   get swap() { return this.memo('swap', () => scheduleSwap(this.d, this.weeks)); }
+  get scheduleLuck() { return this.memo('scheduleLuck', () => scheduleLuck(this.swap)); }
   get lineups() { return this.memo('lineups', () => analyzeLineups(this.d, this.weeks)); }
   get lineupSummary() { return this.memo('lineupSummary', () => summarizeLineups(this.lineups, this.teamIds)); }
   get swaps() { return this.memo('swaps', () => this.lineups.flatMap((l) => l.swaps)); }

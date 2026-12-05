@@ -128,6 +128,41 @@ export function scheduleSwap(d: SeasonData, weeks: number[]): { ids: number[]; w
   return { ids, wins, games };
 }
 
+export interface ScheduleLuckRow {
+  rosterId: number;
+  /** Wins with their own schedule. */
+  actual: number;
+  /** Average wins across every *other* team's schedule. */
+  avgOther: number;
+  best: number;
+  /** Teams whose schedule would give this team its best record (ties give several). */
+  bestIds: number[];
+  worst: number;
+  worstIds: number[];
+  /** actual - avgOther: positive = this team's schedule was kinder than average. */
+  luck: number;
+}
+
+/** Best/worst record each team would have had on another team's schedule, and whose schedule that was. */
+export function scheduleLuck(sw: ReturnType<typeof scheduleSwap>): ScheduleLuckRow[] {
+  return sw.ids.flatMap((id, i) => {
+    const others = sw.ids.map((other, j) => ({ other, wins: sw.wins[i][j] })).filter((_, j) => j !== i);
+    if (!others.length) return [];
+    const best = Math.max(...others.map((o) => o.wins));
+    const worst = Math.min(...others.map((o) => o.wins));
+    return [{
+      rosterId: id,
+      actual: sw.wins[i][i],
+      avgOther: mean(others.map((o) => o.wins)),
+      best,
+      bestIds: others.filter((o) => o.wins === best).map((o) => o.other),
+      worst,
+      worstIds: others.filter((o) => o.wins === worst).map((o) => o.other),
+      luck: sw.wins[i][i] - mean(others.map((o) => o.wins)),
+    }];
+  });
+}
+
 export interface PowerRank {
   rosterId: number;
   score: number;

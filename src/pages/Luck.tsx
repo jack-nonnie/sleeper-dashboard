@@ -1,5 +1,5 @@
 import { sortStandings } from '../analytics/standings';
-import { fmt, mean, pct } from '../analytics/util';
+import { fmt, pct } from '../analytics/util';
 import { axis, Chart } from '../components/Chart';
 import { heatmap } from '../components/charts';
 import { Card, DataTable, Delta, Grid, Note, TeamLabel } from '../components/ui';
@@ -18,11 +18,12 @@ export default function Luck() {
   const names = sw.ids.map((id) => tn(a, id));
 
   // Schedule luck: actual wins minus the average wins this team would have had with every other team's schedule.
-  const schedLuck = sw.ids.map((id, i) => {
-    const others = sw.wins[i].filter((_, j) => j !== i);
-    const s = st.find((x) => x.rosterId === id)!;
-    return { rosterId: id, actual: sw.wins[i][i], avgOther: mean(others), best: Math.max(...others), worst: Math.min(...others), luck: sw.wins[i][i] - mean(others), pa: s.pa, oppAvg: s.oppAvg };
-  });
+  const schedLuck = a.scheduleLuck;
+  /** Hover text naming the schedule(s) behind a best/worst record. */
+  const whose = (label: string, wins: number, ids: number[]) =>
+    ids.length === 1
+      ? `${label}: ${fmt(wins, 1)} wins, on ${tn(a, ids[0])}'s schedule`
+      : `${label}: ${fmt(wins, 1)} wins, on any of these ${ids.length} schedules:\n${ids.map((id) => `• ${tn(a, id)}`).join('\n')}`;
   const maxW = sw.games;
 
   const seedBy = (name: string, key: (r: (typeof st)[number]) => number) => {
@@ -99,7 +100,7 @@ export default function Luck() {
             outline: (c) => c[0] === c[1],
           })} />
         </Card>
-        <Card title="Schedule luck" subtitle="Actual wins vs the average wins each team would have against all other schedules.">
+        <Card title="Schedule luck" subtitle="Actual wins vs the average wins each team would have against all other schedules. Hover a Best or Worst value to see whose schedule would give that record.">
           <DataTable
             initialSort={{ key: 'luck', dir: 'desc' }}
             rows={schedLuck}
@@ -107,8 +108,8 @@ export default function Luck() {
               { key: 'team', header: 'Team', render: (r) => <TeamLabel d={d} id={r.rosterId} />, sort: (r) => tn(a, r.rosterId) },
               { key: 'act', header: 'Actual W', render: (r) => fmt(r.actual, 1), sort: (r) => r.actual, align: 'right' },
               { key: 'avg', header: 'Avg schedule W', render: (r) => fmt(r.avgOther, 1), sort: (r) => r.avgOther, align: 'right' },
-              { key: 'best', header: 'Best', render: (r) => fmt(r.best, 1), sort: (r) => r.best, align: 'right' },
-              { key: 'worst', header: 'Worst', render: (r) => fmt(r.worst, 1), sort: (r) => r.worst, align: 'right' },
+              { key: 'best', header: 'Best', title: 'Hover a value to see whose schedule gives it', render: (r) => <span tabIndex={0} title={whose('Best case', r.best, r.bestIds)} className="cursor-help underline decoration-dotted decoration-[var(--text-2)] underline-offset-4">{fmt(r.best, 1)}</span>, sort: (r) => r.best, align: 'right' },
+              { key: 'worst', header: 'Worst', title: 'Hover a value to see whose schedule gives it', render: (r) => <span tabIndex={0} title={whose('Worst case', r.worst, r.worstIds)} className="cursor-help underline decoration-dotted decoration-[var(--text-2)] underline-offset-4">{fmt(r.worst, 1)}</span>, sort: (r) => r.worst, align: 'right' },
               { key: 'luck', header: 'Schedule luck', render: (r) => <Delta v={r.luck} />, sort: (r) => r.luck, align: 'right' },
             ]}
           />
