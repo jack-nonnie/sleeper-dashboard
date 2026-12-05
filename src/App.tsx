@@ -112,6 +112,19 @@ function Dashboard({ league, tab, setTab, scope, setScope, onLeave, onLeague }: 
     },
   });
 
+  // The chain is walked backwards from the open league, so after switching to an older season it no longer
+  // contains the newer ones. Remember every season seen for this chain so the user can always switch back.
+  const [seasons, setSeasons] = useState<{ id: string; season: string }[]>([]);
+  useEffect(() => {
+    const found = chain.data;
+    if (!found) return;
+    setSeasons((prev) => {
+      if (!prev.some((p) => found.some((f) => f.id === p.id))) return found;
+      const byId = new Map([...prev, ...found].map((c) => [c.id, c]));
+      return [...byId.values()].sort((x, y) => Number(y.season) - Number(x.season));
+    });
+  }, [chain.data]);
+
   const a = useMemo(
     () => (d ? new Analytics(d, scope === 'all' ? allWeeks : d.regularWeeks, proj.data ?? null, stats.data ?? null) : null),
     [d, scope, allWeeks, proj.data, stats.data],
@@ -147,9 +160,9 @@ function Dashboard({ league, tab, setTab, scope, setScope, onLeave, onLeague }: 
         title={`${d.name} · ${d.season}`}
         right={
           <div className="flex flex-wrap items-center gap-2">
-            {chain.data && chain.data.length > 1 && (
+            {seasons.length > 1 && (
               <select className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-xs" value={league} onChange={(e) => onLeague(e.target.value)} aria-label="Season">
-                {chain.data.map((c) => <option key={c.id} value={c.id}>{c.season}</option>)}
+                {seasons.map((c) => <option key={c.id} value={c.id}>{c.season}</option>)}
               </select>
             )}
             <Segmented value={scope} onChange={setScope} options={[{ value: 'regular', label: 'Regular season' }, { value: 'all', label: '+ Playoffs' }]} />
