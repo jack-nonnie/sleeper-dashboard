@@ -11,21 +11,24 @@ export default function Players() {
   const { d } = a;
   const { positions, byTeam, leagueAvg } = a.positions;
   const [team, setTeam] = useState(d.teams[0]?.rosterId ?? 0);
+  const [projTeam, setProjTeam] = useState<number | 'all'>('all');
   const order = [...d.teams].sort((x, y) => sum(Object.values(byTeam.get(y.rosterId) ?? {})) - sum(Object.values(byTeam.get(x.rosterId) ?? {})));
   const proj = a.proj;
 
   const aggregated = useMemo(() => {
     const m = new Map<string, { id: string; actual: number; projected: number; n: number }>();
     for (const r of a.projRows) {
-      if (!r.started) continue;
+      if (!r.started || (projTeam !== 'all' && r.rosterId !== projTeam)) continue;
       const x = m.get(r.playerId) ?? { id: r.playerId, actual: 0, projected: 0, n: 0 };
       x.actual += r.actual; x.projected += r.projected; x.n++;
       m.set(r.playerId, x);
     }
     return [...m.values()].filter((x) => x.n >= 3).map((x) => ({ ...x, diff: x.actual - x.projected }));
-  }, [a.projRows]);
+  }, [a.projRows, projTeam]);
 
   if (!a.starts.length) return <Note>No scored weeks yet.</Note>;
+  const projTeams = projTeam === 'all' ? a.projTeams : a.projTeams.filter((t) => t.rosterId === projTeam);
+  const projStarters = a.projRows.filter((r) => r.started && (projTeam === 'all' || r.rosterId === projTeam));
 
   // Positions have very different point scales, so the radar shows each position as % of the league average.
   const rel = (id: number, p: string) => ((byTeam.get(id)?.[p] ?? 0) / (leagueAvg[p] || 1)) * 100;
@@ -103,7 +106,10 @@ export default function Players() {
         ]} />
       </Card>
 
-      <h2 className="pt-2 text-base font-semibold">Projected vs actual</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+        <h2 className="text-base font-semibold">Projected vs actual</h2>
+        {proj && <Select label="Team" value={projTeam} onChange={setProjTeam} options={[{ value: 'all' as const, label: 'All teams' }, ...d.teams.map((t) => ({ value: t.rosterId as number | 'all', label: t.name }))]} />}
+      </div>
       {!proj ? (
         <Note>
           Projections are unavailable. They come from Sleeper's unofficial stats endpoint (<code>api.sleeper.com</code>), which isn't part of the documented API and may be blocked or changed. Everything else on this page still works.
@@ -113,7 +119,7 @@ export default function Players() {
           <Note>Projections come from Sleeper's unofficial stats endpoint, scored with this league's own scoring settings, so treat small differences as approximate.</Note>
           <Grid>
             <Card title="Starters: projected vs actual" subtitle="Total points above or below projection from each team's starters. 'Followed projections' = what the team would have scored starting the highest-projected lineup each week.">
-              <DataTable dense initialSort={{ key: 'over', dir: 'desc' }} rows={a.projTeams} columns={[
+              <DataTable dense initialSort={{ key: 'over', dir: 'desc' }} rows={projTeams} columns={[
                 { key: 't', header: 'Team', render: (r) => <TeamLabel d={d} id={r.rosterId} />, sort: (r) => tn(a, r.rosterId) },
                 { key: 'proj', header: 'Projected', render: (r) => fmt(r.projectedStarters, 0), sort: (r) => r.projectedStarters, align: 'right' },
                 { key: 'act', header: 'Actual', render: (r) => fmt(r.actualStarters, 0), sort: (r) => r.actualStarters, align: 'right' },
@@ -122,7 +128,7 @@ export default function Players() {
                 { key: 'ag', header: 'Starts vs. proj.', title: 'Starters who were not in the highest-projected lineup', render: (r) => r.againstProjection, sort: (r) => r.againstProjection, align: 'right' },
               ]} />
             </Card>
-            <Card title="Projected vs actual, every starter-week" subtitle="Above the line = outperformed projection.">
+            <Card title="Projected vs actual, every starter-week" subtitle={`Above the line = outperformed projection. ${projStarters.length} starter-weeks${projTeam === 'all' ? '' : ` for ${tn(a, projTeam)}`}.`}>
               <Chart height={340} option={{
                 grid: { left: 8, right: 16, top: 16, bottom: 8, containLabel: true },
                 xAxis: { type: 'value', name: 'Projected', nameLocation: 'middle', nameGap: 26, ...axis() },
@@ -130,7 +136,7 @@ export default function Players() {
                 tooltip: { formatter: (p: unknown) => { const q = (p as { data: { value: [number, number]; name: string } }).data; return `${q.name}<br/>Projected ${fmt(q.value[0])} · Actual ${fmt(q.value[1])}`; } },
                 series: [
                   { type: 'line', data: [[0, 0], [40, 40]], symbol: 'none', silent: true, lineStyle: { color: MUTED, type: 'dashed', width: 1 }, tooltip: { show: false } },
-                  { type: 'scatter', symbolSize: 5, large: true, itemStyle: { color: SERIES[0], opacity: 0.55 }, data: a.projRows.filter((r) => r.started).map((r) => ({ value: [+r.projected.toFixed(1), +r.actual.toFixed(1)], name: `${playerOf(d, r.playerId).name} · W${r.week}` })) },
+                  { type: 'scatter', symbolSize: 5, large: true, itemStyle: { color: SERIES[0], opacity: 0.55 }, data: projStarters.map((r) => ({ value: [+r.projected.toFixed(1), +r.actual.toFixed(1)], name: `${playerOf(d, r.playerId).name} · W${r.week}` })) },
                 ],
               }} />
             </Card>
