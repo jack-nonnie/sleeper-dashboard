@@ -1,4 +1,5 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { playerOf, type SeasonData } from '../data/model';
 import { sleeper } from '../api/sleeper';
 
@@ -54,13 +55,14 @@ export interface Column<T> {
   title?: string;
 }
 
-export function DataTable<T>({ rows, columns, initialSort, limit, step, dense }: {
+export function DataTable<T>({ rows, columns, initialSort, limit, step = 20, dense, wrap }: {
   rows: T[]; columns: Column<T>[]; initialSort?: { key: string; dir: 'asc' | 'desc' }; limit?: number;
-  /** With `limit`: reveal this many more rows per click on "Show more" instead of a single "Show all". */
+  /** With `limit`: how many more rows each click on "Show more" reveals (default 20). */
   step?: number; dense?: boolean;
+  /** Let headers and cells wrap so the table always fits its container instead of scrolling sideways. */
+  wrap?: boolean;
 }) {
   const [sort, setSort] = useState(initialSort ?? null);
-  const [all, setAll] = useState(false);
   const [extra, setExtra] = useState(0);
   const sorted = useMemo(() => {
     if (!sort) return rows;
@@ -73,19 +75,20 @@ export function DataTable<T>({ rows, columns, initialSort, limit, step, dense }:
       return sort.dir === 'asc' ? r : -r;
     });
   }, [rows, sort, columns]);
-  const shown = !limit ? sorted : step ? sorted.slice(0, limit + extra) : all ? sorted : sorted.slice(0, limit);
+  const shown = limit ? sorted.slice(0, limit + extra) : sorted;
   const remaining = rows.length - shown.length;
   const pad = dense ? 'px-2 py-1' : 'px-3 py-1.5';
+  const nowrap = wrap ? '' : 'whitespace-nowrap';
   return (
-    <div className="overflow-x-auto">
+    <div className={wrap ? '' : 'overflow-x-auto'}>
       <table className="w-full text-left text-[13px]">
         <thead>
           <tr className="border-b border-[var(--border)] text-xs text-[var(--text-2)]">
             {columns.map((c) => (
-              <th key={c.key} title={c.title} className={`${pad} font-medium ${c.align === 'right' ? 'text-right' : ''} whitespace-nowrap`}>
+              <th key={c.key} title={c.title} className={`${pad} font-medium ${c.align === 'right' ? 'text-right' : ''} ${nowrap} ${wrap ? 'align-bottom leading-tight' : ''}`}>
                 {c.sort ? (
                   <button
-                    className="inline-flex items-center gap-1 hover:text-[var(--text)]"
+                    className={`inline-flex items-center gap-1 hover:text-[var(--text)] ${wrap ? 'text-inherit' : ''}`}
                     onClick={() => setSort((s) => (s?.key === c.key ? { key: c.key, dir: s.dir === 'desc' ? 'asc' : 'desc' } : { key: c.key, dir: 'desc' }))}
                   >
                     {c.header}
@@ -100,13 +103,13 @@ export function DataTable<T>({ rows, columns, initialSort, limit, step, dense }:
           {shown.map((r, i) => (
             <tr key={i} className="border-b border-[var(--border)]/60 last:border-0 hover:bg-[var(--surface-2)]">
               {columns.map((c) => (
-                <td key={c.key} className={`${pad} num ${c.align === 'right' ? 'text-right' : ''} whitespace-nowrap`}>{c.render(r)}</td>
+                <td key={c.key} className={`${pad} num ${c.align === 'right' ? 'text-right' : ''} ${nowrap}`}>{c.render(r)}</td>
               ))}
             </tr>
           ))}
         </tbody>
       </table>
-      {limit && step && rows.length > limit && (
+      {limit && rows.length > limit && (
         <div className="mt-2 flex items-center gap-3 text-xs">
           {remaining > 0 && (
             <button className="text-[var(--accent)] hover:underline" onClick={() => setExtra((n) => n + step)}>
@@ -116,11 +119,6 @@ export function DataTable<T>({ rows, columns, initialSort, limit, step, dense }:
           {extra > 0 && <button className="text-[var(--accent)] hover:underline" onClick={() => setExtra(0)}>Show fewer</button>}
           <span className="text-[var(--text-2)]">Showing {shown.length} of {rows.length}</span>
         </div>
-      )}
-      {limit && !step && rows.length > limit && (
-        <button className="mt-2 text-xs text-[var(--accent)] hover:underline" onClick={() => setAll((v) => !v)}>
-          {all ? 'Show fewer' : `Show all ${rows.length}`}
-        </button>
       )}
     </div>
   );
@@ -202,13 +200,83 @@ export function Segmented<T extends string>({ value, onChange, options }: {
   );
 }
 
-/** Dotted-underlined text with a native hover tooltip (and keyboard focus). Renders plain text when there is nothing to show. */
+/**
+ * A panel positioned next to an anchor element, rendered in a portal on <body> so no scrolling or
+ * overflow:hidden ancestor can clip it. It is measured after mount, then clamped to the viewport and
+ * flipped above the anchor when there is no room below.
+ */
+export function Floating({ anchor, align = 'center', className = '', minWidth, children, panelRef }: {
+  anchor: HTMLElement; align?: 'center' | 'start'; className?: string; minWidth?: number; children: ReactNode;
+  panelRef?: React.RefObject<HTMLDivElement | null>;
+}) {
+  const inner = useRef<HTMLDivElement>(null);
+  const ref = panelRef ?? inner;
+  const [style, setStyle] = useState<CSSProperties>({ position: 'fixed', top: 0, left: 0, visibility: 'hidden' });
+  const place = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const r = anchor.getBoundingClientRect();
+    const w = el.offsetWidth, h = el.offsetHeight;
+    let left = align === 'center' ? r.left + r.width / 2 - w / 2 : r.left;
+    left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
+    let top = r.bottom + 6;
+    if (top + h > window.innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+    // Hide the panel while its anchor is scrolled out of view.
+    const offscreen = r.bottom < 0 || r.top > window.innerHeight || r.right < 0 || r.left > window.innerWidth;
+    setStyle({ position: 'fixed', top, left, visibility: offscreen ? 'hidden' : 'visible', minWidth: minWidth ? Math.max(minWidth, r.width) : undefined });
+  }, [anchor, align, minWidth, ref]);
+  useLayoutEffect(place, [place, children]);
+  // Follow the anchor when the page or any scroll container moves, or the window resizes.
+  useEffect(() => {
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    return () => {
+      window.removeEventListener('scroll', place, true);
+      window.removeEventListener('resize', place);
+    };
+  }, [place]);
+  return createPortal(<div ref={ref} style={style} className={`z-50 ${className}`}>{children}</div>, document.body);
+}
+
+/**
+ * Dotted-underlined text that shows a popover with extra detail on hover, keyboard focus or tap.
+ * (The browser's native `title` tooltip is too slow and unreliable, and never shows on touch screens.)
+ * Renders plain text when there is nothing to show.
+ */
 export function Hover({ title, children }: { title?: string; children: ReactNode }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [open]);
   if (!title) return <>{children}</>;
   return (
-    <span tabIndex={0} title={title} className="cursor-help underline decoration-dotted decoration-[var(--text-2)] underline-offset-4">
-      {children}
-    </span>
+    <>
+      <span
+        ref={ref}
+        tabIndex={0}
+        aria-describedby={open ? id : undefined}
+        onMouseEnter={() => setOpen(true)}
+        onMouseLeave={() => setOpen(false)}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onClick={() => setOpen(true)}
+        className="cursor-help underline decoration-dotted decoration-[var(--text-2)] underline-offset-4"
+      >
+        {children}
+      </span>
+      {open && ref.current && (
+        <Floating anchor={ref.current} className="pointer-events-none max-w-[320px]">
+          <div id={id} role="tooltip" className="whitespace-pre-line rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-left text-xs leading-relaxed text-[var(--text)] shadow-xl shadow-black/50">
+            {title}
+          </div>
+        </Floating>
+      )}
+    </>
   );
 }
 

@@ -41,7 +41,7 @@ export default function Waivers() {
       </Grid>
 
       <Card title="Best pickups" subtitle="Points each claimed player produced for the team that picked him up, from the week of the claim onward.">
-        <DataTable dense limit={12} step={20} initialSort={{ key: 'pts', dir: 'desc' }} rows={claims} columns={[
+        <DataTable dense limit={12} initialSort={{ key: 'pts', dir: 'desc' }} rows={claims} columns={[
           { key: 'p', header: 'Player', render: (r) => <PlayerLabel d={d} id={r.playerId} /> },
           { key: 't', header: 'Team', render: (r) => <TeamLabel d={d} id={r.rosterId} /> },
           { key: 'w', header: 'Wk', render: (r) => r.txn.leg, sort: (r) => r.txn.leg, align: 'right' },
@@ -85,7 +85,7 @@ export default function Waivers() {
       {contested.length > 0 && (
         <>
           <Card title="Bidding wars" subtitle="Players that more than one team put a claim on in the same week. Overpay = winning bid minus the best losing bid.">
-            <DataTable dense limit={10} step={20} rows={a.wars} columns={[
+            <DataTable dense limit={10} rows={a.wars} columns={[
               { key: 'p', header: 'Player', render: (r) => <PlayerLabel d={d} id={r.playerId} /> },
               { key: 'w', header: 'Wk', render: (r) => r.leg, sort: (r) => r.leg, align: 'right' },
               { key: 'win', header: 'Winner', render: (r) => <span>{tn(a, r.winner)} <b>${r.winningBid}</b></span> },
@@ -98,7 +98,7 @@ export default function Waivers() {
           <Card title="Bid regret: what the losing bidders missed" subtitle={<>
             For each lost claim, we put the player on the losing team for every week the winner held him. <b>Realistic</b>: only in weeks the winner started him, slotted into the loser's actual lineup (the player they'd have dropped is removed). <b>Perfect lineup</b>: compares the loser's best possible lineup with and without him, every week he was available (so it ignores their real lineup mistakes). <b>Flips</b>: matchups the realistic version would have turned from a loss to a win (net of any turned the other way).
           </>}>
-            <DataTable dense limit={12} step={20} rows={regret} columns={[
+            <DataTable dense limit={12} rows={regret} columns={[
               { key: 'p', header: 'Player', render: (r) => <PlayerLabel d={d} id={r.claim.playerId} /> },
               { key: 'l', header: 'Lost by', render: (r) => <span>{tn(a, r.lose.rosterId)} <span className="text-xs text-[var(--text-2)]">${r.lose.bid ?? 0}</span></span> },
               { key: 'w', header: 'Won by', render: (r) => <span>{tn(a, r.claim.rosterId)} <span className="text-xs text-[var(--text-2)]">${r.claim.bid ?? 0}</span></span> },
@@ -157,7 +157,7 @@ export default function Waivers() {
       )}
 
       <Card title="The one that got away" subtitle="Players a team dropped who then produced the most started points for someone else.">
-        <DataTable dense limit={10} step={20} rows={a.gotAway} columns={[
+        <DataTable dense limit={10} rows={a.gotAway} columns={[
           { key: 'p', header: 'Player', render: (r) => <PlayerLabel d={d} id={r.playerId} /> },
           { key: 'from', header: 'Dropped by', render: (r) => <TeamLabel d={d} id={r.rosterId} /> },
           { key: 'wk', header: 'Wk', render: (r) => r.dropLeg, sort: (r) => r.dropLeg, align: 'right' },
