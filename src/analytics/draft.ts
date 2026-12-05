@@ -65,6 +65,51 @@ export function busts(rows: PickResult[], n = 10) {
   return [...rows].filter((r) => !NOISY.has(r.pos) && !r.pick.keeper && r.pick.pickNo <= cutoff).sort((a, b) => a.over - b.over).slice(0, n);
 }
 
+/** A pick compared with the players taken right before or after him at the same position. */
+export interface NeighborComparison {
+  pick: PickResult;
+  /** The three neighbors, nearest first. */
+  others: PickResult[];
+  othersAvg: number;
+  /** Points gap between the pick and his neighbors' average; always positive for the picks that qualify. */
+  margin: number;
+}
+
+/**
+ * Picks where all of the next `n` players drafted at the same position out-scored him.
+ * Needs a full set of `n` later picks at the position; keepers, kickers and defenses are skipped.
+ */
+export function outscoredByNext(rows: PickResult[], n = 3): NeighborComparison[] {
+  return neighborComparisons(rows, n, 'next');
+}
+
+/** Picks who out-scored every one of the previous `n` players drafted at the same position. */
+export function outscoredPrevious(rows: PickResult[], n = 3): NeighborComparison[] {
+  return neighborComparisons(rows, n, 'previous');
+}
+
+function neighborComparisons(rows: PickResult[], n: number, dir: 'next' | 'previous'): NeighborComparison[] {
+  const byPos = new Map<string, PickResult[]>();
+  for (const r of [...rows].sort((a, b) => a.pick.pickNo - b.pick.pickNo)) {
+    const list = byPos.get(r.pos) ?? [];
+    list.push(r);
+    byPos.set(r.pos, list);
+  }
+  const out: NeighborComparison[] = [];
+  for (const list of byPos.values()) {
+    list.forEach((r, i) => {
+      if (NOISY.has(r.pos) || r.pick.keeper) return;
+      const others = dir === 'next' ? list.slice(i + 1, i + 1 + n) : list.slice(Math.max(0, i - n), i).reverse();
+      if (others.length < n) return;
+      const ok = others.every((o) => (dir === 'next' ? o.points > r.points : o.points < r.points));
+      if (!ok) return;
+      const othersAvg = mean(others.map((o) => o.points));
+      out.push({ pick: r, others, othersAvg, margin: dir === 'next' ? othersAvg - r.points : r.points - othersAvg });
+    });
+  }
+  return out.sort((a, b) => b.margin - a.margin);
+}
+
 export interface RoundStat {
   round: number;
   picks: number;

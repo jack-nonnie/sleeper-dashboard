@@ -1,12 +1,53 @@
-import { busts, roundStats, steals, teamDrafts, type PickResult } from '../analytics/draft';
+import { busts, outscoredByNext, outscoredPrevious, roundStats, steals, teamDrafts, type NeighborComparison, type PickResult } from '../analytics/draft';
 import { fmt, pct } from '../analytics/util';
 import { axis, Chart } from '../components/Chart';
-import { Card, DataTable, Delta, Grid, Note, Stat, TeamLabel } from '../components/ui';
+import { Card, DataTable, Delta, Empty, Grid, Note, Stat, TeamLabel } from '../components/ui';
 import { tn, useDash } from '../state';
+import type { SeasonData } from '../data/model';
 import { BAD, GOOD, GRID, POS_COLOR, SERIES, SURFACE, TEXT, TEXT_2 } from '../theme';
 
 /** Round.pick label such as 3.07, from the overall pick number. */
 const pickLabelFor = (teams: number) => (p: PickResult) => `${p.pick.round}.${String(((p.pick.pickNo - 1) % teams) + 1).padStart(2, '0')}`;
+
+/** First initial + surname, so names fit a board cell. */
+const shortName = (n: string) => {
+  const parts = n.trim().split(/\s+/);
+  const short = parts.length > 1 ? `${parts[0][0]}. ${parts.slice(1).join(' ')}` : n;
+  return short.length > 13 ? `${short.slice(0, 12)}…` : short;
+};
+
+/** Rounds x draft slots grid (auction drafts fall back to teams x rounds, since they have no pick order). */
+function buildBoard(d: SeasonData, rows: PickResult[], auction: boolean, teamsN: number, snake: boolean) {
+  const cell = (r: PickResult, x: number, y: number) => ({
+    value: [x, y, 1], pick: r,
+    itemStyle: { color: POS_COLOR[r.pos] ?? GRID, borderColor: SURFACE, borderWidth: 2, borderRadius: 3 },
+  });
+  if (auction) {
+    return {
+      xs: Array.from({ length: Math.max(...rows.map((r) => r.pick.round), 1) }, (_, i) => `R${i + 1}`),
+      ys: d.teams.map((t) => t.name),
+      cells: rows.map((r) => cell(r, r.pick.round - 1, d.teams.findIndex((t) => t.rosterId === r.pick.rosterId))),
+    };
+  }
+  const slotOf = (r: PickResult) => {
+    const s = r.pick.slot;
+    if (s >= 1 && s <= teamsN) return s;
+    const i = (r.pick.pickNo - 1) % teamsN; // fall back to the pick number
+    return snake && r.pick.round % 2 === 0 ? teamsN - i : i + 1;
+  };
+  const slots = Array.from({ length: teamsN }, (_, i) => i + 1);
+  // A slot's column is named after whoever held it at the start of the draft: the round-1 pick, or the slot map.
+  const owner = new Map<number, number>();
+  for (const [slot, roster] of Object.entries(d.draft?.slot_to_roster_id ?? {})) owner.set(Number(slot), roster);
+  for (const r of rows) if (r.pick.round === 1 && !owner.has(slotOf(r))) owner.set(slotOf(r), r.pick.rosterId);
+  const name = (rosterId: number | undefined) => d.teams.find((t) => t.rosterId === rosterId)?.name;
+  const rounds = Math.max(...rows.map((r) => r.pick.round), 1);
+  return {
+    xs: slots.map((s) => `${s}. ${name(owner.get(s)) ?? `Slot ${s}`}`),
+    ys: Array.from({ length: rounds }, (_, i) => `R${i + 1}`),
+    cells: rows.map((r) => cell(r, slotOf(r) - 1, r.pick.round - 1)),
+  };
+}
 
 export default function Draft() {
   const { a } = useDash();
@@ -24,7 +65,10 @@ export default function Draft() {
   const worstTeam = [...teams].sort((x, y) => x.grade - y.grade)[0];
   const teamsN = d.teams.length;
   const pickLabel = pickLabelFor(teamsN);
-  const roundsN = rounds.length;
+  const afterRows = outscoredByNext(rows);
+  const beforeRows = outscoredPrevious(rows);
+  const snake = d.draft?.type === 'snake';
+  const board = buildBoard(d, rows, auction, teamsN, snake);
 
   return (
     <div className="space-y-4">
@@ -101,21 +145,27 @@ export default function Draft() {
         </Card>
       </Grid>
 
-      <Card title="Draft board" subtitle="What each team took, round by round (colored by position).">
-        <Chart height={Math.max(300, teamsN * 30 + 60)} option={{
-          grid: { left: 8, right: 16, top: 28, bottom: 8, containLabel: true },
-          xAxis: { type: 'category', position: 'top', data: Array.from({ length: roundsN }, (_, i) => `R${i + 1}`), ...axis({ splitLine: { show: false }, axisLabel: { color: TEXT_2, fontSize: 10, interval: 0 } }) },
-          yAxis: { type: 'category', inverse: true, data: d.teams.map((t) => t.name), ...axis({ axisLabel: { color: TEXT, fontSize: 11 }, splitLine: { show: false } }) },
-          tooltip: { formatter: (p: unknown) => { const q = (p as { data: { pick: PickResult } }).data.pick; return `<b>${q.name}</b> (${q.pos})<br/>Pick ${pickLabel(q)} · ${fmt(q.points)} pts`; } },
+      <Grid>
+        <Card title="Passed by the next three" subtitle="Picks where each of the next three players drafted at the same position scored more than he did, biggest gap first.">
+          <NeighborTable rows={afterRows} label={pickLabel} side="next" />
+        </Card>
+        <Card title="Beat the previous three" subtitle="Picks who scored more than each of the three players drafted just before him at the same position, biggest gap first.">
+          <NeighborTable rows={beforeRows} label={pickLabel} side="previous" />
+        </Card>
+      </Grid>
+
+      <Card title="Draft board" subtitle={auction ? 'Auction drafts have no pick order, so this shows what each team took, round by round.' : `Rounds run top to bottom and draft slots left to right${snake ? ' (even rounds snake back the other way)' : ''}. Each cell is the player taken, colored by position.`}>
+        <Chart height={Math.max(300, board.ys.length * (auction ? 30 : 48) + 60)} option={{
+          grid: { left: 8, right: 16, top: 34, bottom: 8, containLabel: true },
+          xAxis: { type: 'category', position: 'top', data: board.xs, ...axis({ splitLine: { show: false }, axisLabel: { color: TEXT, fontSize: 10, interval: 0, width: 80, overflow: 'truncate' } }) },
+          yAxis: { type: 'category', inverse: true, data: board.ys, ...axis({ axisLabel: { color: auction ? TEXT : TEXT_2, fontSize: 11 }, splitLine: { show: false } }) },
+          tooltip: { formatter: (p: unknown) => { const q = (p as { data: { pick: PickResult } }).data.pick; return `<b>${q.name}</b> (${q.pos})<br/>Pick ${pickLabel(q)} (#${q.pick.pickNo}) · ${tn(a, q.pick.rosterId)}<br/>${fmt(q.points)} pts`; } },
           series: [{
             type: 'heatmap',
-            data: rows.map((r) => ({
-              value: [r.pick.round - 1, d.teams.findIndex((t) => t.rosterId === r.pick.rosterId), 1], pick: r,
-              itemStyle: { color: POS_COLOR[r.pos] ?? GRID, borderColor: SURFACE, borderWidth: 2, borderRadius: 3 },
-            })),
-            label: { show: true, formatter: (p: unknown) => (p as { data: { pick: PickResult } }).data.pick.pos, color: '#fff', fontSize: 10, fontWeight: 600 },
+            data: board.cells,
+            label: { show: true, formatter: (p: unknown) => { const q = (p as { data: { pick: PickResult } }).data.pick; return `${shortName(q.name)}\n${q.pos}`; }, color: '#fff', fontSize: 10, fontWeight: 600, lineHeight: 13 },
           }],
-          visualMap: { show: false, min: 0, max: 1, inRange: { color: [GRID, GRID] } },
+          visualMap: { show: false, min: 0, max: 1, dimension: 2, inRange: { color: [GRID, GRID] } },
         }} />
       </Card>
     </div>
@@ -135,6 +185,32 @@ function PickTable({ rows, label }: { rows: PickResult[]; label: (p: PickResult)
         { key: 'pts', header: 'Pts', render: (r) => fmt(r.points, 0), align: 'right' },
         { key: 'exp', header: 'Expected', render: (r) => fmt(r.expected, 0), align: 'right' },
         { key: 'over', header: 'Diff', render: (r) => <Delta v={r.over} d={0} />, align: 'right' },
+      ]}
+    />
+  );
+}
+
+function NeighborTable({ rows, label, side }: { rows: NeighborComparison[]; label: (p: PickResult) => string; side: 'next' | 'previous' }) {
+  const { a } = useDash();
+  if (!rows.length) return <Empty>No picks match.</Empty>;
+  return (
+    <DataTable
+      dense
+      limit={10}
+      rows={rows}
+      columns={[
+        { key: 'p', header: 'Player', render: (r) => <span>{r.pick.name} <span className="text-xs text-[var(--text-2)]">{r.pick.pos}</span></span>, sort: (r) => r.pick.name },
+        { key: 'pick', header: 'Pick', render: (r) => label(r.pick), sort: (r) => r.pick.pick.pickNo, align: 'right' },
+        { key: 't', header: 'Drafted by', render: (r) => <span className="text-xs">{tn(a, r.pick.pick.rosterId)}</span>, sort: (r) => tn(a, r.pick.pick.rosterId) },
+        { key: 'pts', header: 'Pts', render: (r) => fmt(r.pick.points, 0), sort: (r) => r.pick.points, align: 'right' },
+        {
+          key: 'o', header: side === 'next' ? 'Next three' : 'Previous three', title: 'Season points of each, nearest pick first (hover a value for the player)',
+          render: (r) => r.others.map((o, i) => (
+            <span key={o.pick.pickNo}>{i ? ' / ' : ''}<span title={`${o.name} · pick ${label(o)}`}>{fmt(o.points, 0)}</span></span>
+          )),
+          align: 'right',
+        },
+        { key: 'gap', header: 'Gap', title: side === 'next' ? 'Their average minus his points' : 'His points minus their average', render: (r) => <Delta v={side === 'next' ? -r.margin : r.margin} d={0} />, sort: (r) => r.margin, align: 'right' },
       ]}
     />
   );

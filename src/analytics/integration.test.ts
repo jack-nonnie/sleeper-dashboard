@@ -7,7 +7,7 @@ import { analyzeDecisions, analyzeLineups, summarizeLineups } from './lineups';
 import { buildAcquisitionIndex } from './acquisition';
 import { contributions, sourceSplits, startRows } from './acquisition';
 import { playerTotals } from './players';
-import { analyzeDraft, roundStats, steals, teamDrafts } from './draft';
+import { analyzeDraft, outscoredByNext, outscoredPrevious, roundStats, steals, teamDrafts } from './draft';
 import { analyzeTrades, tradeSummaries } from './trades';
 import { analyzeClaims, biddingWars, faabSummaries } from './waivers';
 import { positionPoints, qbStacks, nemeses } from './positions';
@@ -191,6 +191,28 @@ describe('demo league through the real loader', () => {
     const contrib = contributions(startRows(d, d.regularWeeks));
     expect(sum(players.map((p) => p.starts))).toBe(sum(contrib.map((c) => c.starts)));
     expect(sum(players.map((p) => p.points))).toBeCloseTo(sum(contrib.map((c) => c.points)), 4);
+  });
+
+  it('neighbor comparisons only list picks that beat / lost to all three neighbors at the position', () => {
+    const rows = analyzeDraft(d, playerTotals(d, d.regularWeeks), contributions(startRows(d, d.regularWeeks)));
+    const byPos = (pos: string) => rows.filter((r) => r.pos === pos).sort((a, b) => a.pick.pickNo - b.pick.pickNo);
+    const next = outscoredByNext(rows);
+    const prev = outscoredPrevious(rows);
+    expect(next.length + prev.length).toBeGreaterThan(0);
+    for (const c of next) {
+      const list = byPos(c.pick.pos);
+      const i = list.findIndex((r) => r.pick.pickNo === c.pick.pick.pickNo);
+      expect(c.others.map((o) => o.pick.pickNo)).toEqual(list.slice(i + 1, i + 4).map((o) => o.pick.pickNo));
+      for (const o of c.others) expect(o.points).toBeGreaterThan(c.pick.points);
+      expect(c.margin).toBeGreaterThan(0);
+    }
+    for (const c of prev) {
+      const list = byPos(c.pick.pos);
+      const i = list.findIndex((r) => r.pick.pickNo === c.pick.pick.pickNo);
+      expect(c.others.map((o) => o.pick.pickNo)).toEqual(list.slice(i - 3, i).reverse().map((o) => o.pick.pickNo));
+      for (const o of c.others) expect(o.points).toBeLessThan(c.pick.points);
+    }
+    expect(next.map((c) => c.margin)).toEqual([...next.map((c) => c.margin)].sort((a, b) => b - a));
   });
 
   it('positions, stacks, nemesis, projections', () => {
