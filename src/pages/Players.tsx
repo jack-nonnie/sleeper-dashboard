@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import FlexSection from './FlexSection';
 import { playerProjections } from '../analytics/projections';
 import { fmt, pct, sum } from '../analytics/util';
 import { axis, Chart } from '../components/Chart';
@@ -97,6 +98,8 @@ export default function Players() {
           { key: 'pts', header: 'Total vs. them', render: (r) => fmt(r.points), sort: (r) => r.points, align: 'right' },
         ]} />
       </Card>
+
+      <FlexSection />
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
         <h2 className="text-base font-semibold">Projected vs actual</h2>

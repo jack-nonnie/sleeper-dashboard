@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { demoPlayers, demoSource, DEMO_LEAGUE_ID, demoProjections } from '../data/demo';
 import { loadSeason } from '../data/loadSeason';
-import type { SeasonData } from '../data/model';
+import { playerOf, type SeasonData } from '../data/model';
 import { computeStandings, scheduleLuck, scheduleSwap, sortStandings } from './standings';
 import { analyzeDecisions, analyzeLineups, summarizeLineups } from './lineups';
 import { buildAcquisitionIndex } from './acquisition';
@@ -11,6 +11,7 @@ import { analyzeDraft, outscoredByNext, outscoredPrevious, roundStats, steals, t
 import { analyzeTrades, tradeSummaries } from './trades';
 import { analyzeClaims, biddingWars, faabRate, faabSummaries } from './waivers';
 import { positionPoints, qbStacks, nemeses } from './positions';
+import { flexByPosition, flexSlots, flexStarts, teamFlex } from './flex';
 import { playerProjections, projectionRows, teamProjections } from './projections';
 import { loadHistory, ownerRecords, headToHead } from './history';
 import { sum } from './util';
@@ -265,6 +266,39 @@ describe('demo league through the real loader', () => {
       expect(f.incorrectBenches).toBe(sum(mine.map((c) => c.incorrectBenches)));
       expect(f.correctStarts).toBeLessThanOrEqual(f.starts);
     }
+  });
+
+  it('flex analysis reads the flex slot from every lineup', () => {
+    const slots = flexSlots(d);
+    expect(slots.map((x) => x.slot)).toEqual(['FLEX']);
+    const rows = flexStarts(d, d.regularWeeks);
+    // one flex start per team-week
+    expect(rows).toHaveLength(12 * d.regularWeeks.length);
+    for (const r of rows) {
+      const tw = d.byWeek.get(r.week)!.find((t) => t.rosterId === r.rosterId)!;
+      expect(tw.starters[slots[0].index]).toBe(r.playerId);
+      expect(['RB', 'WR', 'TE']).toContain(r.pos);
+      // best eligible bench player, recomputed
+      const bench = tw.players.filter((id) => !tw.starters.includes(id) && ['RB', 'WR', 'TE'].includes(playerOf(d, id).pos));
+      const best = Math.max(0, ...bench.map((id) => tw.playersPoints[id] ?? 0));
+      expect(r.left).toBeCloseTo(Math.max(0, best - r.points), 9);
+      if (r.altId) expect(bench).toContain(r.altId);
+    }
+    const pos = flexByPosition(rows);
+    expect(sum(pos.map((x) => x.starts))).toBe(rows.length);
+    expect(sum(pos.map((x) => x.share))).toBeCloseTo(1, 9);
+    const teams = teamFlex(d, rows);
+    expect(sum(teams.map((t) => t.starts))).toBe(rows.length);
+    for (const t of teams) {
+      expect(sum(Object.values(t.byPos))).toBe(t.starts);
+      expect(t.switches).toBeLessThanOrEqual(Math.max(0, t.starts - 1));
+      expect(t.bestPickRate).toBeGreaterThanOrEqual(0);
+      expect(t.bestPickRate).toBeLessThanOrEqual(1);
+      if (t.topPos) expect(t.byPos[t.topPos]).toBe(Math.max(...Object.values(t.byPos)));
+    }
+    // a lineup with SUPER_FLEX and REC_FLEX slots is recognised and numbered
+    const fake = { ...d, slots: ['QB', 'FLEX', 'FLEX', 'SUPER_FLEX', 'REC_FLEX'] };
+    expect(flexSlots(fake).map((x) => x.label)).toEqual(['FLEX 1', 'FLEX 2', 'SUPER FLEX', 'REC FLEX']);
   });
 
   it('start decisions agree with perfect lineups', () => {

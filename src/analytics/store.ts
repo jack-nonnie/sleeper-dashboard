@@ -1,6 +1,7 @@
 import type { Projections, SeasonData, StatPoints } from '../data/model';
 import { buildAcquisitionIndex, contributions, sourceSplits, startRows } from './acquisition';
 import { analyzeDraft } from './draft';
+import { flexByPosition, flexStarts, teamFlex } from './flex';
 import { analyzeDecisions, analyzeLineups, summarizeLineups, swapLeaders } from './lineups';
 import { playerTotals } from './players';
 import { nemeses, nflExposure, positionPoints, qbStacks } from './positions';
@@ -49,6 +50,9 @@ export class Analytics {
   get wars() { return this.memo('wars', () => biddingWars(this.claims)); }
   get gotAway() { return this.memo('gotAway', () => oneThatGotAway(this.d, this.weeks)); }
   get positions() { return this.memo('positions', () => positionPoints(this.d, this.starts)); }
+  get flex() { return this.memo('flex', () => flexStarts(this.d, this.weeks)); }
+  get flexTeams() { return this.memo('flexTeams', () => teamFlex(this.d, this.flex)); }
+  get flexPositions() { return this.memo('flexPositions', () => flexByPosition(this.flex)); }
   get exposure() { return this.memo('exposure', () => nflExposure(this.d, this.starts)); }
   get stacks() { return this.memo('stacks', () => qbStacks(this.d, this.weeks)); }
   get nemeses() { return this.memo('nemeses', () => nemeses(this.d, this.weeks)); }
