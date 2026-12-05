@@ -54,18 +54,18 @@ export default function Overview() {
       </Card>
 
       <Grid>
-        <Card title="Points for vs points against" subtitle="Top-left: good and unlucky schedule. Bottom-right: weak but facing weak opponents. Dashed lines are league averages.">
+        <Card title="Points for vs points against" subtitle="Top-left: dominant (scores a lot, faces little). Top-right: strong but facing tough opponents. Bottom-left: weak team, easy schedule. Bottom-right: weak and facing strong opponents. Dashed lines are league averages.">
           <Chart height={360} option={{
             grid: { left: 28, right: 90, top: 16, bottom: 28, containLabel: true },
-            xAxis: { type: 'value', name: 'Points for', nameLocation: 'middle', nameGap: 28, scale: true, ...axis() },
-            yAxis: { type: 'value', name: 'Points against', nameLocation: 'middle', nameGap: 52, scale: true, ...axis() },
-            tooltip: { formatter: (p: unknown) => { const q = p as { data: [number, number, string] }; return `${q.data[2]}<br/>PF ${fmt(q.data[0])} · PA ${fmt(q.data[1])}`; } },
+            xAxis: { type: 'value', name: 'Points against', nameLocation: 'middle', nameGap: 28, scale: true, ...axis() },
+            yAxis: { type: 'value', name: 'Points for', nameLocation: 'middle', nameGap: 52, scale: true, ...axis() },
+            tooltip: { formatter: (p: unknown) => { const q = p as { data: [number, number, string] }; return `${q.data[2]}<br/>PF ${fmt(q.data[1])} · PA ${fmt(q.data[0])}`; } },
             series: [{
               type: 'scatter', symbolSize: 12, itemStyle: { color: SERIES[0], borderColor: '#191919', borderWidth: 2 },
-              data: st.map((s) => [s.pf, s.pa, tn(a, s.rosterId)]),
+              data: st.map((s) => [s.pa, s.pf, tn(a, s.rosterId)]),
               label: { show: true, position: 'right', color: TEXT_2, fontSize: 10, formatter: (p: unknown) => (p as { data: [number, number, string] }).data[2].slice(0, 14) },
               labelLayout: { moveOverlap: 'shiftY' },
-              markLine: { silent: true, symbol: 'none', lineStyle: { color: MUTED, type: 'dashed' }, label: { show: false }, data: [{ xAxis: leagueAvgPf }, { yAxis: leagueAvgPa }] },
+              markLine: { silent: true, symbol: 'none', lineStyle: { color: MUTED, type: 'dashed' }, label: { show: false }, data: [{ xAxis: leagueAvgPa }, { yAxis: leagueAvgPf }] },
             }],
           }} />
         </Card>
