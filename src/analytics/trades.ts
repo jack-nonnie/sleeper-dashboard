@@ -1,4 +1,5 @@
 import type { SeasonData, TxnN } from '../data/model';
+import type { WeekDecision } from './lineups';
 import { sum } from './util';
 
 export interface PlayerTradeStat {
@@ -11,6 +12,12 @@ export interface PlayerTradeStat {
   pointsAfter: number;
   startedPoints: number;
   starts: number;
+  /** Starts (after the trade) where he was also in that team's perfect lineup. */
+  correctStarts: number;
+  /** Starts where he was not in that team's perfect lineup. */
+  wrongStarts: number;
+  /** Benched weeks (after the trade) where he was in that team's perfect lineup. */
+  incorrectBenches: number;
 }
 
 export interface TradeSide {
@@ -91,8 +98,11 @@ export function gradeFor(net: number, total: number): string {
   return r >= 0.5 ? 'A' : r >= 0.2 ? 'B' : r > -0.2 ? 'C' : r > -0.5 ? 'D' : 'F';
 }
 
-export function analyzeTrades(d: SeasonData, weeks: number[], faabRate: number | null = null): TradeResult[] {
+export function analyzeTrades(
+  d: SeasonData, weeks: number[], faabRate: number | null = null, decisions: WeekDecision[] = [],
+): TradeResult[] {
   const idx = playerWeekIndex(d);
+  const decided = new Map(decisions.map((x) => [`${x.week}:${x.rosterId}`, { ws: new Set(x.wrongStarts), wb: new Set(x.wrongBenches) }]));
   const allWeeks = [...d.byWeek.keys()].sort((a, b) => a - b);
   const out: TradeResult[] = [];
   for (const t of d.transactions) {
@@ -103,6 +113,7 @@ export function analyzeTrades(d: SeasonData, weeks: number[], faabRate: number |
       const received: PlayerTradeStat[] = recv.map((pid) => {
         const from = t.drops[pid] ?? null;
         let pointsAfter = 0, startedPoints = 0, starts = 0, weeksAfter = 0, ptsBefore = 0, weeksBefore = 0;
+        let wrongStarts = 0, incorrectBenches = 0;
         for (const w of weeks) {
           if (w < t.leg) continue;
           const v = idx.get(w, rid);
@@ -110,7 +121,11 @@ export function analyzeTrades(d: SeasonData, weeks: number[], faabRate: number |
           weeksAfter++;
           pointsAfter += v.pts(pid);
           const s = v.started(pid);
-          if (s != null) { startedPoints += s; starts++; }
+          const dec = decided.get(`${w}:${rid}`);
+          if (s != null) {
+            startedPoints += s; starts++;
+            if (dec?.ws.has(pid)) wrongStarts++;
+          } else if (dec?.wb.has(pid)) incorrectBenches++;
         }
         for (const w of allWeeks) {
           if (w > t.leg || from == null) continue;
@@ -124,6 +139,7 @@ export function analyzeTrades(d: SeasonData, weeks: number[], faabRate: number |
           ppgBefore: weeksBefore ? ptsBefore / weeksBefore : null,
           ppgAfter: weeksAfter ? pointsAfter / weeksAfter : null,
           weeksAfter, pointsAfter, startedPoints, starts,
+          correctStarts: starts - wrongStarts, wrongStarts, incorrectBenches,
         };
       });
       return {

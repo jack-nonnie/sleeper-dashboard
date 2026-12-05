@@ -49,7 +49,7 @@ export default function Trades() {
         <Stat label="Worst trader" value={<Delta v={worst.net} d={0} />} sub={tn(a, worst.rosterId)} />
       </Grid>
       <Note>
-        Net = started points the players you received gave your team after the trade, minus started points the players you sent gave their new teams. It's hindsight, not intent: it measures what happened on the field and ignores bench depth.
+        Net = started points the players you received gave your team after the trade, minus started points the players you sent gave their new teams. It's hindsight, not intent: it measures what happened on the field and ignores bench depth. Correct starts and incorrect benches (after the trade) compare each week's lineup with that team's perfect lineup; ties go to the manager.
         {' '}<b className="text-[var(--text)]">FAAB</b> is converted to started points at this league's own rate on winning waiver bids{a.faabRate != null ? ` (${fmt(a.faabRate, 2)} pts per $)` : ''}, so those grades are estimates and carry a *.
         {' '}Trades that include <b className="text-[var(--text)]">draft picks</b>, or no players at all, aren't graded (shown as –) because the value of a pick isn't known; they're left out of the team totals below.
       </Note>
@@ -125,6 +125,8 @@ export default function Trades() {
                     { key: 'b', header: 'PPG before', render: (r) => (r.ppgBefore == null ? '–' : fmt(r.ppgBefore)), align: 'right' },
                     { key: 'a', header: 'PPG after', render: (r) => (r.ppgAfter == null ? '–' : fmt(r.ppgAfter)), align: 'right' },
                     { key: 's', header: 'Starts', render: (r) => `${r.starts}/${r.weeksAfter}`, align: 'right' },
+                    { key: 'cs', header: 'Correct starts', title: 'Weeks he started for this team and was also in that week\'s perfect lineup', render: (r) => `${r.correctStarts}/${r.starts}`, sort: (r) => r.correctStarts, align: 'right' },
+                    { key: 'ib', header: 'Incorrect benches', title: 'Weeks he sat on this team\'s bench although he was in that week\'s perfect lineup', render: (r) => r.incorrectBenches, sort: (r) => r.incorrectBenches, align: 'right' },
                     { key: 'pts', header: 'Started pts', render: (r) => fmt(r.startedPoints), sort: (r) => r.startedPoints, align: 'right' },
                   ]} />
                 ) : <div className="text-xs text-[var(--text-2)]">No players</div>}

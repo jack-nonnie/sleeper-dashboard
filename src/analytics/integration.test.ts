@@ -208,6 +208,33 @@ describe('demo league through the real loader', () => {
     for (const t of noRate.filter((x) => x.txn.faab.length)) expect(t.graded).toBe(false);
   });
 
+  it('traded players carry correct starts and incorrect benches from the perfect lineup', () => {
+    const dec = analyzeDecisions(d, d.regularWeeks, buildAcquisitionIndex(d).sourceAt);
+    const trades = analyzeTrades(d, d.regularWeeks, null, dec.weeks);
+    const byKey = new Map(dec.weeks.map((x) => [`${x.week}:${x.rosterId}`, x]));
+    let anyWrongStart = false, anyBench = false;
+    for (const t of trades) for (const s of t.sides) for (const r of s.received) {
+      expect(r.correctStarts + r.wrongStarts).toBe(r.starts);
+      expect(r.correctStarts).toBeGreaterThanOrEqual(0);
+      expect(r.incorrectBenches).toBeLessThanOrEqual(r.weeksAfter - r.starts);
+      // recount independently from the per-week lists, only for weeks on or after the trade
+      let ws = 0, ib = 0;
+      for (const w of d.regularWeeks) {
+        if (w < t.txn.leg) continue;
+        const tw = d.byWeek.get(w)?.find((x) => x.rosterId === s.rosterId);
+        if (!tw?.players.includes(r.playerId)) continue;
+        const x = byKey.get(`${w}:${s.rosterId}`)!;
+        if (x.wrongStarts.includes(r.playerId)) ws++;
+        if (x.wrongBenches.includes(r.playerId)) ib++;
+      }
+      expect(r.wrongStarts).toBe(ws);
+      expect(r.incorrectBenches).toBe(ib);
+      if (ws) anyWrongStart = true;
+      if (ib) anyBench = true;
+    }
+    expect(anyWrongStart || anyBench).toBe(true);
+  });
+
   it('start decisions agree with perfect lineups', () => {
     const { players, weeks } = analyzeDecisions(d, d.regularWeeks, buildAcquisitionIndex(d).sourceAt);
     const lineups = analyzeLineups(d, d.regularWeeks);

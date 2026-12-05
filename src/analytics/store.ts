@@ -41,7 +41,7 @@ export class Analytics {
   get totals() { return this.memo('totals', () => playerTotals(this.d, this.weeks, this.statPoints ?? undefined)); }
   get draft() { return this.memo('draft', () => analyzeDraft(this.d, this.totals, this.contribs)); }
   get faabRate() { return this.memo('faabRate', () => faabRate(this.claims)); }
-  get trades() { return this.memo('trades', () => analyzeTrades(this.d, this.weeks, this.faabRate)); }
+  get trades() { return this.memo('trades', () => analyzeTrades(this.d, this.weeks, this.faabRate, this.decisions.weeks)); }
   get tradeTeams() { return this.memo('tradeTeams', () => tradeSummaries(this.d, this.trades)); }
   get tradeNet() { return this.memo('tradeNet', () => tradeMatrix(this.d, this.trades)); }
   get claims() { return this.memo('claims', () => analyzeClaims(this.d, this.weeks)); }
