@@ -405,6 +405,23 @@ describe('demo league through the real loader', () => {
     // filtering by team only keeps that team's starts
     const t1 = playerProjections(prow, 1, 1);
     expect(sum(t1.map((x) => x.n))).toBe(prow.filter((r) => r.started && r.rosterId === 1).length);
+    // position filter: only that position's starts; the positions together cover every start
+    const positions = [...new Set(prow.filter((r) => r.started).map((r) => r.pos))];
+    expect(positions).toContain('QB');
+    for (const pos of positions) {
+      const got = playerProjections(prow, 'all', 1, pos);
+      expect(sum(got.map((x) => x.n))).toBe(prow.filter((r) => r.started && r.pos === pos).length);
+      expect(got.every((x) => playerOf(d, x.id).pos === pos)).toBe(true);
+    }
+    expect(sum(positions.map((p) => sum(playerProjections(prow, 'all', 1, p).map((x) => x.n))))).toBe(sum(stats.map((x) => x.n)));
+    // FLEX counts only starts made in a flex slot, and agrees with the flex analysis
+    const flex = playerProjections(prow, 'all', 1, 'FLEX');
+    expect(sum(flex.map((x) => x.n))).toBe(prow.filter((r) => r.started && r.inFlex).length);
+    expect(sum(flex.map((x) => x.n))).toBeGreaterThan(0);
+    expect(sum(flex.map((x) => x.n))).toBeLessThan(sum(stats.map((x) => x.n)));
+    // team and position filters combine
+    const both = playerProjections(prow, 1, 1, 'FLEX');
+    expect(sum(both.map((x) => x.n))).toBe(prow.filter((r) => r.started && r.inFlex && r.rosterId === 1).length);
   });
 
   it('history follows previous_league_id', async () => {

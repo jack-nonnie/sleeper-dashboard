@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import FlexSection from './FlexSection';
-import { playerProjections } from '../analytics/projections';
+import { FLEX, playerProjections } from '../analytics/projections';
 import { fmt, pct, sum } from '../analytics/util';
 import { axis, Chart } from '../components/Chart';
 import { Card, DataTable, Delta, Grid, Note, PlayerLabel, Select, TeamLabel } from '../components/ui';
@@ -14,13 +14,21 @@ export default function Players() {
   const { positions, byTeam, leagueAvg } = a.positions;
   const [team, setTeam] = useState(d.teams[0]?.rosterId ?? 0);
   const [projTeam, setProjTeam] = useState<number | 'all'>('all');
+  const [projPos, setProjPos] = useState('all');
   const order = [...d.teams].sort((x, y) => sum(Object.values(byTeam.get(y.rosterId) ?? {})) - sum(Object.values(byTeam.get(x.rosterId) ?? {})));
   const proj = a.proj;
 
-  const aggregated = useMemo(() => playerProjections(a.projRows, projTeam), [a.projRows, projTeam]);
+  const aggregated = useMemo(() => playerProjections(a.projRows, projTeam, 3, projPos), [a.projRows, projTeam, projPos]);
+  const projPositions = useMemo(() => {
+    const set = new Set(a.projRows.filter((r) => r.started).map((r) => r.pos));
+    const list = [...set].filter(Boolean).sort((x, y) => (a.positions.positions.indexOf(x) + 1 || 99) - (a.positions.positions.indexOf(y) + 1 || 99) || x.localeCompare(y));
+    const hasFlex = a.projRows.some((r) => r.inFlex);
+    return [{ value: 'all', label: 'All positions' }, ...list.map((p) => ({ value: p, label: p })), ...(hasFlex ? [{ value: FLEX, label: 'Flex (started in a flex slot)' }] : [])];
+  }, [a.projRows, a.positions.positions]);
 
   if (!a.starts.length) return <Note>No scored weeks yet.</Note>;
   const projTeams = projTeam === 'all' ? a.projTeams : a.projTeams.filter((t) => t.rosterId === projTeam);
+  const posNote = projPos === 'all' ? '' : projPos === FLEX ? ' Showing starts made in a flex slot.' : ` Showing ${projPos} only.`;
   const projStarters = a.projRows.filter((r) => r.started && (projTeam === 'all' || r.rosterId === projTeam));
 
   // Positions have very different point scales, so the radar shows each position as % of the league average.
@@ -103,7 +111,7 @@ export default function Players() {
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
         <h2 className="text-base font-semibold">Projected vs actual</h2>
-        {proj && <Select label="Team" value={projTeam} onChange={setProjTeam} options={[{ value: 'all' as const, label: 'All teams' }, ...d.teams.map((t) => ({ value: t.rosterId as number | 'all', label: t.name }))]} />}
+        {proj && <div className="flex flex-wrap gap-2"><Select label="Team" value={projTeam} onChange={setProjTeam} options={[{ value: 'all' as const, label: 'All teams' }, ...d.teams.map((t) => ({ value: t.rosterId as number | 'all', label: t.name }))]} /><Select label="Position" value={projPos} onChange={setProjPos} options={projPositions} width={200} /></div>}
       </div>
       {!proj ? (
         <Note>
@@ -137,7 +145,7 @@ export default function Players() {
             </Card>
           </Grid>
           <Grid>
-            <Card title="Biggest overperformers" subtitle="Starters (3+ starts) with the most points above projection. Over 150% / Under 50% count the starts where he beat or fell short of his projection by that much.">
+            <Card title="Biggest overperformers" subtitle={`Starters (3+ starts) with the most points above projection. Over 150% / Under 50% count the starts where he beat or fell short of his projection by that much.${posNote}`}>
               <DataTable dense limit={8} rows={[...aggregated].sort((x, y) => y.diff - x.diff)} columns={[
                 { key: 'p', header: 'Player', render: (r) => <PlayerLabel d={d} id={r.id} /> },
                 { key: 'n', header: 'Starts', render: (r) => r.n, align: 'right' },
@@ -148,7 +156,7 @@ export default function Players() {
                 { key: 'u', header: 'Under 50%', title: 'Starts where he scored less than 50% of his projection', render: (r) => r.under50, sort: (r) => r.under50, align: 'right' },
               ]} />
             </Card>
-            <Card title="Biggest underperformers" subtitle="Starters (3+ starts) with the most points below projection. Over 150% / Under 50% count the starts where he beat or fell short of his projection by that much.">
+            <Card title="Biggest underperformers" subtitle={`Starters (3+ starts) with the most points below projection. Over 150% / Under 50% count the starts where he beat or fell short of his projection by that much.${posNote}`}>
               <DataTable dense limit={8} rows={[...aggregated].sort((x, y) => x.diff - y.diff)} columns={[
                 { key: 'p', header: 'Player', render: (r) => <PlayerLabel d={d} id={r.id} /> },
                 { key: 'n', header: 'Starts', render: (r) => r.n, align: 'right' },

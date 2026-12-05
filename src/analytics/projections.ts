@@ -1,4 +1,5 @@
 import { playerOf, type Projections, type SeasonData } from '../data/model';
+import { flexSlots } from './flex';
 import { optimalLineup } from './lineup';
 import { sum } from './util';
 
@@ -7,21 +8,27 @@ export interface ProjectionRow {
   rosterId: number;
   playerId: string;
   started: boolean;
+  /** The player's listed position. */
+  pos: string;
+  /** Started in a slot several positions can fill (FLEX, SUPER_FLEX, ...). */
+  inFlex: boolean;
   projected: number;
   actual: number;
 }
 
 export function projectionRows(d: SeasonData, proj: Projections, weeks: number[]): ProjectionRow[] {
   const rows: ProjectionRow[] = [];
+  const flexIdx = new Set(flexSlots(d).map((f) => f.index));
   for (const w of weeks) {
     const pw = proj.get(w);
     if (!pw) continue;
     for (const tw of d.byWeek.get(w) ?? []) {
       const started = new Set(tw.starters);
+      const inFlex = new Set(tw.starters.filter((id, i) => flexIdx.has(i) && id && id !== '0'));
       for (const pid of tw.players) {
         const p = pw.get(pid);
         if (p == null) continue;
-        rows.push({ week: w, rosterId: tw.rosterId, playerId: pid, started: started.has(pid), projected: p, actual: tw.playersPoints[pid] ?? 0 });
+        rows.push({ week: w, rosterId: tw.rosterId, playerId: pid, started: started.has(pid), pos: playerOf(d, pid).pos, inFlex: inFlex.has(pid), projected: p, actual: tw.playersPoints[pid] ?? 0 });
       }
     }
   }
@@ -44,11 +51,14 @@ export interface PlayerProjection {
 /**
  * Per-player projection results over started weeks only. Boom/bust counts need a positive projection to
  * compare with, and are strict (more than 150%, less than 50%). Players need `minStarts` starts to be listed.
+ * `position` keeps starts by players of that position, or for 'FLEX' only starts made in a flex slot.
  */
-export function playerProjections(rows: ProjectionRow[], teamId: number | 'all' = 'all', minStarts = 3): PlayerProjection[] {
+export const FLEX = 'FLEX';
+export function playerProjections(rows: ProjectionRow[], teamId: number | 'all' = 'all', minStarts = 3, position: string = 'all'): PlayerProjection[] {
   const m = new Map<string, PlayerProjection>();
   for (const r of rows) {
     if (!r.started || (teamId !== 'all' && r.rosterId !== teamId)) continue;
+    if (position === FLEX ? !r.inFlex : position !== 'all' && r.pos !== position) continue;
     const x = m.get(r.playerId) ?? { id: r.playerId, n: 0, actual: 0, projected: 0, diff: 0, over150: 0, under50: 0 };
     x.n++; x.actual += r.actual; x.projected += r.projected; x.diff = x.actual - x.projected;
     if (r.projected > 0) {
