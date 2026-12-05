@@ -4,7 +4,7 @@ import { axis, Chart } from '../components/Chart';
 import { heatmap } from '../components/charts';
 import { Card, DataTable, Delta, Grid, Note, TeamLabel } from '../components/ui';
 import { tn, useDash } from '../state';
-import { BAD, GOOD, MUTED, SERIES, TEXT, TEXT_2 } from '../theme';
+import { BAD, GOOD, MUTED, RED_GREEN, SERIES, TEXT, TEXT_2 } from '../theme';
 
 const short = (s: string) => (s.length > 14 ? `${s.slice(0, 13)}…` : s);
 
@@ -90,9 +90,9 @@ export default function Luck() {
       </Card>
 
       <Grid>
-        <Card title="Schedule swap" subtitle={`Rows: team. Columns: whose schedule they'd play. Cell = wins out of ${maxW}. The diagonal is each team's real record.`}>
+        <Card title="Schedule swap" subtitle={`Rows: team. Columns: whose schedule they'd play. Cell = wins out of ${maxW}: green is more wins, red is fewer, gray is .500. The outlined diagonal is each team's real record.`}>
           <Chart height={Math.max(360, names.length * 34 + 90)} option={heatmap({
-            xs: names.map(short), ys: names, min: 0, max: maxW, xLabelRotate: 40,
+            xs: names.map(short), ys: names, min: 0, max: maxW, colors: RED_GREEN, xLabelRotate: 40,
             cells: sw.wins.flatMap((row, y) => row.map((v, x) => [x, y, v] as [number, number, number])),
             label: (v) => (Number.isInteger(v) ? String(v) : v.toFixed(1)),
             tip: (c, x, y) => `<b>${y}</b> with <b>${x}</b>'s schedule<br/>${c[2]} wins${c[0] === c[1] ? ' (actual)' : ''}`,

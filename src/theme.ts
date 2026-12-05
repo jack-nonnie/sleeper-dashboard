@@ -30,5 +30,8 @@ export const SEQ = ['#0e3d7e', '#1757ac', '#2370cd', '#338ced', '#6aabf1', '#9dc
 /** Diverging blue <-> red with a gray midpoint. */
 export const DIV = ['#eb6263', '#a94a4b', '#5b3f40', '#383838', '#3a4a60', '#2f6bb0', '#338ced'];
 
+/** Bad -> good, red to green through a neutral gray midpoint (the numbers are always printed too). */
+export const RED_GREEN = ['#eb6263', '#a94a4b', '#5b3f40', '#383838', '#3b5a3f', '#1f7a30', '#0aac23'];
+
 export const GOOD = '#0aac23';
 export const BAD = '#eb6263';
