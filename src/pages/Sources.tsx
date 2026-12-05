@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { SOURCES } from '../analytics/acquisition';
 import { fmt, pct, sum } from '../analytics/util';
 import { axis, Chart } from '../components/Chart';
-import { Card, DataTable, Empty, Grid, Note, PlayerLabel, Segmented, TeamLabel } from '../components/ui';
+import { Card, DataTable, Empty, Grid, Note, PlayerLabel, Segmented, Select, TeamLabel } from '../components/ui';
 import { SOURCE_LABEL, type Source } from '../data/model';
 import { tn, useDash } from '../state';
 import { SOURCE_COLOR, TEXT } from '../theme';
@@ -86,18 +86,7 @@ export default function Sources() {
         subtitle="Started points per player for the team that rostered him (a traded player counts separately for each team). Wrong starts / wrongly benched compare each week's lineup with that team's perfect lineup (flex slots included, so counts can exceed the same-position bad starts on the Lineups tab); ties go to the manager."
         right={
           <div className="flex flex-wrap items-center gap-3">
-            <label className="flex items-center gap-2 text-xs text-[var(--text-2)]">
-              Team
-              <select
-                className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-xs text-[var(--text)]"
-                value={teamId}
-                onChange={(e) => setTeamId(e.target.value === 'all' ? 'all' : Number(e.target.value))}
-                aria-label="Filter top contributors by team"
-              >
-                <option value="all">All teams</option>
-                {d.teams.map((t) => <option key={t.rosterId} value={t.rosterId}>{t.name}</option>)}
-              </select>
-            </label>
+            <Select label="Team" value={teamId} onChange={setTeamId} options={[{ value: 'all' as const, label: 'All teams' }, ...d.teams.map((t) => ({ value: t.rosterId as number | 'all', label: t.name }))]} />
             <Segmented value={filter} onChange={setFilter} options={[{ value: 'all', label: 'All' }, ...used.map((s) => ({ value: s, label: SOURCE_LABEL[s] }))]} />
           </div>
         }

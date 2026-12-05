@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { fmt } from '../analytics/util';
 import { axis, Chart } from '../components/Chart';
-import { Card, DataTable, Delta, Grid, Note, PlayerLabel, Stat, TeamLabel } from '../components/ui';
+import { Card, DataTable, Delta, Grid, Note, PlayerLabel, Select, Stat, TeamLabel } from '../components/ui';
 import { playerOf } from '../data/model';
 import { tn, useDash } from '../state';
 import { MUTED, SERIES, TEXT, TEXT_2 } from '../theme';
@@ -15,17 +15,21 @@ export default function Waivers() {
     () => contested.flatMap((c) => c.losingBids.map((l) => ({ claim: c, lose: l }))).sort((x, y) => y.lose.realisticPoints - x.lose.realisticPoints),
     [contested],
   );
-  const [selected, setSelected] = useState(0);
+  const [wbTeam, setWbTeam] = useState<number | null>(null);
+  const [wbPick, setWbPick] = useState(0);
   if (!claims.length) return <Note>No completed waiver or free-agent moves for the selected weeks.</Note>;
 
   const mvp = [...claims].sort((x, y) => y.startedPoints - x.startedPoints)[0];
   const faabLeague = a.faab.some((f) => f.spent > 0);
   const teams = [...a.faab].sort((x, y) => y.startedPoints - x.startedPoints);
-  const sel = regret[Math.min(selected, regret.length - 1)];
   const regretByTeam = d.teams.map((t) => {
     const mine = regret.filter((r) => r.lose.rosterId === t.rosterId);
     return { rosterId: t.rosterId, bids: mine.length, pts: mine.reduce((n, r) => n + r.lose.realisticPoints, 0), perfect: mine.reduce((n, r) => n + r.lose.perfectLineupPoints, 0), flips: mine.reduce((n, r) => n + r.lose.flipsToWin - r.lose.flipsToLoss, 0) };
   }).filter((r) => r.bids).sort((x, y) => y.pts - x.pts);
+  // "Week by week": first the team that lost the bid, then one of its lost bids (biggest realistic gain first).
+  const wbTeamId = regretByTeam.some((t) => t.rosterId === wbTeam) ? (wbTeam as number) : regretByTeam[0]?.rosterId;
+  const wbBids = regret.filter((r) => r.lose.rosterId === wbTeamId);
+  const sel = wbBids[Math.min(wbPick, wbBids.length - 1)];
 
   return (
     <div className="space-y-4">
@@ -118,11 +122,14 @@ export default function Waivers() {
             </Card>
             <Card
               title="Week by week"
-              subtitle="Pick a lost bid to see how each week would have played out."
+              subtitle="Choose a team, then one of the players it lost a bid on, to see how each week would have played out."
               right={
-                <select className="max-w-[260px] rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-xs" value={selected} onChange={(e) => setSelected(Number(e.target.value))} aria-label="Lost bid">
-                  {regret.slice(0, 40).map((r, i) => <option key={i} value={i}>{playerOf(d, r.claim.playerId).name} · {tn(a, r.lose.rosterId)}</option>)}
-                </select>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Select label="Team" value={wbTeamId ?? 0} onChange={(v) => { setWbTeam(v); setWbPick(0); }}
+                    options={regretByTeam.map((t) => ({ value: t.rosterId, label: `${tn(a, t.rosterId)} (${t.bids})` }))} />
+                  <Select label="Pickup" value={Math.min(wbPick, wbBids.length - 1)} onChange={setWbPick} width={300}
+                    options={wbBids.map((r, i) => ({ value: i, label: `${playerOf(d, r.claim.playerId).name} · W${r.claim.txn.leg} · lost to ${tn(a, r.claim.rosterId)}` }))} />
+                </div>
               }
             >
               {sel && (
@@ -131,7 +138,7 @@ export default function Waivers() {
                     legend: { data: ['Actual', 'With player (realistic)', 'Opponent'] },
                     grid: { left: 8, right: 16, top: 32, bottom: 8, containLabel: true },
                     xAxis: { type: 'category', data: sel.lose.weeks.map((w) => `W${w.week}`), ...axis() },
-                    yAxis: { type: 'value', scale: true, ...axis() },
+                    yAxis: { type: 'value', ...axis() },
                     tooltip: { trigger: 'axis' },
                     series: [
                       { name: 'Actual', type: 'bar', itemStyle: { color: MUTED, borderRadius: [3, 3, 0, 0] }, data: sel.lose.weeks.map((w) => +w.actual.toFixed(1)) },

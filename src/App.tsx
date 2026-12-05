@@ -3,7 +3,7 @@ import { Component, lazy, Suspense, useEffect, useMemo, useState, type ReactNode
 import { sleeper } from './api/sleeper';
 import type { SleeperLeague } from './api/types';
 import { Analytics } from './analytics/store';
-import { Card, Note, Segmented } from './components/ui';
+import { Card, Note, Segmented, Select } from './components/ui';
 import { demoPlayers, demoProjections, demoSource, DEMO_LEAGUE_ID } from './data/demo';
 import { loadSeason } from './data/loadSeason';
 import { loadProjections, loadStatPoints } from './data/stats';
@@ -161,9 +161,7 @@ function Dashboard({ league, tab, setTab, scope, setScope, onLeave, onLeague }: 
         right={
           <div className="flex flex-wrap items-center gap-2">
             {seasons.length > 1 && (
-              <select className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-xs" value={league} onChange={(e) => onLeague(e.target.value)} aria-label="Season">
-                {seasons.map((c) => <option key={c.id} value={c.id}>{c.season}</option>)}
-              </select>
+              <Select label="Season" value={league} onChange={onLeague} options={seasons.map((c) => ({ value: c.id, label: c.season }))} width={90} />
             )}
             <Segmented value={scope} onChange={setScope} options={[{ value: 'regular', label: 'Regular season' }, { value: 'all', label: '+ Playoffs' }]} />
             <button className="rounded-lg border border-[var(--border)] px-2 py-1 text-xs text-[var(--text-2)] hover:text-[var(--text)]" onClick={onLeave}>Change league</button>

@@ -5,7 +5,7 @@ import { headToHead, loadHistory, ownerRecords, type HistorySeason } from '../an
 import { fmt, pct } from '../analytics/util';
 import { axis, Chart } from '../components/Chart';
 import { heatmap } from '../components/charts';
-import { Card, DataTable, Grid, Note } from '../components/ui';
+import { Card, DataTable, Grid, Note, Select } from '../components/ui';
 import { demoSource } from '../data/demo';
 import type { SleeperBracketMatch } from '../api/types';
 import { useDash } from '../state';
@@ -64,7 +64,7 @@ export default function History() {
       <Card
         title="Regular-season finish by year"
         subtitle="Lower is better. Pick a manager to follow their path."
-        right={<select className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-xs" value={focus} onChange={(e) => setFocus(e.target.value)} aria-label="Highlight manager"><option value="">All managers</option>{owners.map((o) => <option key={o.ownerId} value={o.ownerId}>{o.name}</option>)}</select>}
+        right={<Select label="Highlight" value={focus} onChange={setFocus} options={[{ value: '', label: 'All managers' }, ...owners.map((o) => ({ value: o.ownerId, label: o.name }))]} />}
       >
         <Chart height={340} option={{
           legend: { show: false },
@@ -99,7 +99,7 @@ export default function History() {
 
       <Card
         title="Playoff bracket"
-        right={<select className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-xs" value={selected.data.season} onChange={(e) => setSeason(e.target.value)} aria-label="Season">{seasons.map((s) => <option key={s.data.season}>{s.data.season}</option>)}</select>}
+        right={<Select label="Season" value={selected.data.season} onChange={setSeason} options={seasons.map((s) => ({ value: s.data.season, label: s.data.season }))} width={90} />}
       >
         <Bracket hs={selected} nameOf={nameOf} />
       </Card>

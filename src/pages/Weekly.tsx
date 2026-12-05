@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { boxStats, fmt, pct } from '../analytics/util';
 import { axis, Chart } from '../components/Chart';
 import { heatmap } from '../components/charts';
-import { Card, DataTable, Grid, Note, TeamLabel } from '../components/ui';
+import { Card, DataTable, Grid, Note, Select, TeamLabel } from '../components/ui';
 import { tn, useDash } from '../state';
 import { MUTED, SERIES, TEXT, TEXT_2 } from '../theme';
 
@@ -64,7 +64,7 @@ export default function Weekly() {
       <Card
         title="Standings race"
         subtitle="Rank by cumulative record (then points) after each week. Pick a team to highlight."
-        right={<select className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-xs" value={focus ?? ''} onChange={(e) => setFocus(e.target.value ? Number(e.target.value) : null)} aria-label="Highlight team"><option value="">All teams</option>{d.teams.map((t) => <option key={t.rosterId} value={t.rosterId}>{t.name}</option>)}</select>}
+        right={<Select label="Highlight" value={focus ?? 'all'} onChange={(v) => setFocus(v === 'all' ? null : Number(v))} options={[{ value: 'all', label: 'All teams' }, ...d.teams.map((t) => ({ value: t.rosterId as number | 'all', label: t.name }))]} />}
       >
         <Chart height={360} option={{
           legend: { show: false },

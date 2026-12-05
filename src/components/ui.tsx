@@ -149,6 +149,40 @@ export function PlayerLabel({ d, id }: { d: Pick<SeasonData, 'players'>; id: str
   );
 }
 
+/**
+ * Labelled dropdown used everywhere a single choice is needed. It is a native <select> (so it stays
+ * keyboard and screen-reader friendly and opens a proper list on phones) wrapped in a bordered field
+ * with an inline caption, a chevron, a hover state and a focus ring.
+ */
+export function Select<T extends string | number>({ label, value, onChange, options, disabled, width = 220 }: {
+  label: string; value: T; onChange: (v: T) => void;
+  options: { value: T; label: string }[]; disabled?: boolean;
+  /** Max width in px of the selected text; longer names are truncated. */
+  width?: number;
+}) {
+  return (
+    <label className={`group relative inline-flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] py-1 pl-3 pr-2 text-xs transition-colors focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent)]/30 ${disabled ? 'opacity-50' : 'hover:border-[#4a4a4a]'}`}>
+      <span className="select-none whitespace-nowrap text-[11px] font-medium uppercase tracking-wide text-[var(--text-2)]">{label}</span>
+      <select
+        disabled={disabled}
+        aria-label={label}
+        value={String(value)}
+        onChange={(e) => {
+          const o = options.find((x) => String(x.value) === e.target.value);
+          if (o) onChange(o.value);
+        }}
+        style={{ maxWidth: width }}
+        className="cursor-pointer appearance-none truncate bg-transparent py-0.5 pr-5 text-[13px] font-medium text-[var(--text)] outline-none disabled:cursor-not-allowed"
+      >
+        {options.map((o) => <option key={String(o.value)} value={String(o.value)}>{o.label}</option>)}
+      </select>
+      <svg aria-hidden viewBox="0 0 12 12" className="pointer-events-none absolute right-2.5 h-3 w-3 text-[var(--text-2)] transition-colors group-hover:text-[var(--text)]">
+        <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </label>
+  );
+}
+
 export function Segmented<T extends string>({ value, onChange, options }: {
   value: T; onChange: (v: T) => void; options: { value: T; label: string }[];
 }) {

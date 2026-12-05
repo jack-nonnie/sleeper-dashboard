@@ -3,7 +3,7 @@ import { swapLeaders } from '../analytics/lineups';
 import { fmt, pct } from '../analytics/util';
 import { axis, Chart } from '../components/Chart';
 import { heatmap } from '../components/charts';
-import { Card, DataTable, Empty, Grid, Note, PlayerLabel, Stat, TeamLabel } from '../components/ui';
+import { Card, DataTable, Empty, Grid, Note, PlayerLabel, Select, Stat, TeamLabel } from '../components/ui';
 import { playerOf } from '../data/model';
 import { tn, useDash } from '../state';
 import { MUTED, SERIES, TEXT } from '../theme';
@@ -106,18 +106,7 @@ export default function Lineups() {
             {teamId === 'all' ? 'All teams' : tn(a, teamId)}: {decisions.length} bad {decisions.length === 1 ? 'start' : 'starts'}, {fmt(decisionCost)} points lost
           </p>
         </div>
-        <label className="flex items-center gap-2 text-xs text-[var(--text-2)]">
-          Team
-          <select
-            className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-xs text-[var(--text)]"
-            value={teamId}
-            onChange={(e) => setTeamId(e.target.value === 'all' ? 'all' : Number(e.target.value))}
-            aria-label="Filter start/sit decisions by team"
-          >
-            <option value="all">All teams</option>
-            {d.teams.map((t) => <option key={t.rosterId} value={t.rosterId}>{t.name}</option>)}
-          </select>
-        </label>
+        <Select label="Team" value={teamId} onChange={setTeamId} options={[{ value: 'all' as const, label: 'All teams' }, ...d.teams.map((t) => ({ value: t.rosterId as number | 'all', label: t.name }))]} />
       </div>
       <Grid cols={2}>
         <Card title="Benched when they should have started" subtitle="Players who scored more than the starter they sat behind, most points first.">

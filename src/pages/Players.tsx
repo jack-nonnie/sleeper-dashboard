@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { fmt, pct, sum } from '../analytics/util';
 import { axis, Chart } from '../components/Chart';
-import { Card, DataTable, Delta, Grid, Note, PlayerLabel, TeamLabel } from '../components/ui';
+import { Card, DataTable, Delta, Grid, Note, PlayerLabel, Select, TeamLabel } from '../components/ui';
 import { playerOf } from '../data/model';
 import { tn, useDash } from '../state';
 import { MUTED, POS_COLOR, SERIES, SURFACE, TEXT, TEXT_2 } from '../theme';
@@ -49,7 +49,7 @@ export default function Players() {
         <Card
           title="Position strengths vs league average"
           subtitle="Each position as a % of the league-average team at that position. The dashed ring is 100% (average)."
-          right={<select className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-xs" value={team} onChange={(e) => setTeam(Number(e.target.value))} aria-label="Team">{d.teams.map((t) => <option key={t.rosterId} value={t.rosterId}>{t.name}</option>)}</select>}
+          right={<Select label="Team" value={team} onChange={setTeam} options={d.teams.map((t) => ({ value: t.rosterId, label: t.name }))} />}
         >
           <Chart height={Math.max(320, order.length * 30 + 50)} option={{
             legend: { data: [tn(a, team), 'League average (100%)'] },
