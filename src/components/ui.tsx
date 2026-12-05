@@ -7,7 +7,7 @@ export function Card({ title, subtitle, children, right, className = '' }: {
   title?: ReactNode; subtitle?: ReactNode; children: ReactNode; right?: ReactNode; className?: string;
 }) {
   return (
-    <section className={`rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 ${className}`}>
+    <section className={`min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4 ${className}`}>
       {(title || right) && (
         <header className="mb-3 flex flex-wrap items-start justify-between gap-2">
           <div>
@@ -59,7 +59,7 @@ export function DataTable<T>({ rows, columns, initialSort, limit, step = 20, den
   rows: T[]; columns: Column<T>[]; initialSort?: { key: string; dir: 'asc' | 'desc' }; limit?: number;
   /** With `limit`: how many more rows each click on "Show more" reveals (default 20). */
   step?: number; dense?: boolean;
-  /** Let headers and cells wrap so the table always fits its container instead of scrolling sideways. */
+  /** Let headers and cells wrap so the table fits its container; it only scrolls sideways if it truly cannot (very narrow screens). */
   wrap?: boolean;
 }) {
   const [sort, setSort] = useState(initialSort ?? null);
@@ -77,10 +77,10 @@ export function DataTable<T>({ rows, columns, initialSort, limit, step = 20, den
   }, [rows, sort, columns]);
   const shown = limit ? sorted.slice(0, limit + extra) : sorted;
   const remaining = rows.length - shown.length;
-  const pad = dense ? 'px-2 py-1' : 'px-3 py-1.5';
+  const pad = wrap ? (dense ? 'px-1 py-1 sm:px-2' : 'px-1.5 py-1.5 sm:px-3') : dense ? 'px-2 py-1' : 'px-3 py-1.5';
   const nowrap = wrap ? '' : 'whitespace-nowrap';
   return (
-    <div className={wrap ? '' : 'overflow-x-auto'}>
+    <div className="overflow-x-auto">
       <table className="w-full text-left text-[13px]">
         <thead>
           <tr className="border-b border-[var(--border)] text-xs text-[var(--text-2)]">

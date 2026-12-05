@@ -78,7 +78,7 @@ export default function Trades() {
       </Grid>
 
       <Card title="Team trade record" subtitle="Graded trades only.">
-        <DataTable initialSort={{ key: 'net', dir: 'desc' }} rows={a.tradeTeams} columns={[
+        <DataTable wrap initialSort={{ key: 'net', dir: 'desc' }} rows={a.tradeTeams} columns={[
           { key: 'team', header: 'Team', render: (r) => <TeamLabel d={d} id={r.rosterId} />, sort: (r) => tn(a, r.rosterId) },
           { key: 'n', header: 'Trades', render: (r) => r.trades, sort: (r) => r.trades, align: 'right' },
           { key: 'u', header: 'Not graded', title: 'Trades with draft picks or no players; excluded from the columns to the right', render: (r) => r.ungraded, sort: (r) => r.ungraded, align: 'right' },
@@ -120,11 +120,10 @@ export default function Trades() {
                   <span>{t.graded ? 'net' : 'players only'} <Delta v={t.graded ? s.net : s.playersNet} d={0} /></span>
                 </div>
                 {s.received.length ? (
-                  <DataTable dense initialSort={{ key: 'pts', dir: 'desc' }} rows={s.received} columns={[
+                  <DataTable dense wrap initialSort={{ key: 'pts', dir: 'desc' }} rows={s.received} columns={[
                     { key: 'p', header: 'Player', render: (r) => <PlayerLabel d={d} id={r.playerId} /> },
-                    { key: 'b', header: 'PPG before', render: (r) => (r.ppgBefore == null ? '–' : fmt(r.ppgBefore)), align: 'right' },
-                    { key: 'a', header: 'PPG after', render: (r) => (r.ppgAfter == null ? '–' : fmt(r.ppgAfter)), align: 'right' },
-                    { key: 's', header: 'Starts', render: (r) => `${r.starts}/${r.weeksAfter}`, align: 'right' },
+                    { key: 'ppg', header: 'PPG before → after', title: 'Points per game for his old team before the trade, and for his new team after it', render: (r) => `${r.ppgBefore == null ? '–' : fmt(r.ppgBefore)} → ${r.ppgAfter == null ? '–' : fmt(r.ppgAfter)}`, sort: (r) => (r.ppgAfter ?? 0) - (r.ppgBefore ?? 0), align: 'right' },
+                    { key: 's', header: 'Starts', title: 'Weeks started out of weeks on his new roster', render: (r) => `${r.starts}/${r.weeksAfter}`, sort: (r) => r.starts, align: 'right' },
                     { key: 'cs', header: 'Correct starts', title: 'Weeks he started for this team and was also in that week\'s perfect lineup', render: (r) => `${r.correctStarts}/${r.starts}`, sort: (r) => r.correctStarts, align: 'right' },
                     { key: 'ib', header: 'Incorrect benches', title: 'Weeks he sat on this team\'s bench although he was in that week\'s perfect lineup', render: (r) => r.incorrectBenches, sort: (r) => r.incorrectBenches, align: 'right' },
                     { key: 'pts', header: 'Started pts', render: (r) => fmt(r.startedPoints), sort: (r) => r.startedPoints, align: 'right' },
