@@ -25,7 +25,7 @@ Share links look like `?league=<id>&tab=luck&scope=all`.
 | Lineups | Record if everyone started their perfect roster, efficiency heatmap, bad starts and the points they cost, benched-but-should-have-started lists |
 | Roster sources | % of points and starts from draft / waiver / free agent / trade (and keeper, carried over), top contributors per source and team, with each player's wrong starts / wrongly benched weeks vs. the perfect lineup |
 | Draft | Points by round, started points and starts by round (drafting team only), steals and busts, picks passed by (or beating) the three players drafted next to them at their position, draft grade, retention, draft board by round and draft slot (auction: points per dollar) |
-| Trades | Points and starts each traded player gave his new team, PPG before vs after, hindsight grade, who trades with whom |
+| Trades | Points and starts each traded player gave his new team, PPG before vs after, hindsight grade (FAAB valued at the league's own started points per $, marked as an estimate; trades with draft picks aren't graded), trades sortable by started points, who trades with whom |
 | Waivers & FAAB | Best pickups, points per FAAB dollar, bidding wars, **bid regret** (what a losing bidder would have gotten had the claim gone to them), players dropped who thrived elsewhere |
 | Positions & players | Points by position, position radar, NFL-team exposure, QB stacks, nemesis players, projected vs actual |
 | Weekly | Power rankings, consistency box plots, weekly score heatmap, standings race, weekly awards |

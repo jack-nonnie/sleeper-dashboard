@@ -21,13 +21,39 @@ export interface TradeSide {
   picksOut: string[];
   gain: number; // started points produced for this team by players it received
   gaveUp: number; // started points produced for other teams by players it sent
+  /** FAAB dollars this side received / sent in the trade. */
+  faabIn: number;
+  faabOut: number;
+  /** Estimated started-point value of (faabIn - faabOut); 0 when FAAB can't be valued. */
+  faabValue: number;
+  /** gain - gaveUp: what the players alone did. */
+  playersNet: number;
+  /** playersNet + faabValue. Only meaningful when the trade is graded. */
   net: number;
+  /** A-F, or '–' when the trade can't be graded fairly. */
   grade: string;
 }
+
+/**
+ * How much of a trade can be measured:
+ * - players: only players moved, so started points tell the whole story;
+ * - faab: FAAB moved too, valued at the league's started points per dollar (an estimate);
+ * - ungraded: draft picks were involved (their value isn't known yet), there were no players, or FAAB couldn't be valued.
+ */
+export type TradeBasis = 'players' | 'faab' | 'ungraded';
 
 export interface TradeResult {
   txn: TxnN;
   sides: TradeSide[];
+  basis: TradeBasis;
+  graded: boolean;
+  /** Why the trade is ungraded, when it is. */
+  reason: string | null;
+  /** Started points per FAAB dollar used to value FAAB in this trade. */
+  faabRate: number | null;
+  /** Started points of all players moved (what the trade list is sorted by). */
+  startedPoints: number;
+  /** Basis for the grade scale: started points moved plus the estimated value of FAAB moved. */
   totalMoved: number;
 }
 
@@ -65,7 +91,7 @@ export function gradeFor(net: number, total: number): string {
   return r >= 0.5 ? 'A' : r >= 0.2 ? 'B' : r > -0.2 ? 'C' : r > -0.5 ? 'D' : 'F';
 }
 
-export function analyzeTrades(d: SeasonData, weeks: number[]): TradeResult[] {
+export function analyzeTrades(d: SeasonData, weeks: number[], faabRate: number | null = null): TradeResult[] {
   const idx = playerWeekIndex(d);
   const allWeeks = [...d.byWeek.keys()].sort((a, b) => a - b);
   const out: TradeResult[] = [];
@@ -104,18 +130,36 @@ export function analyzeTrades(d: SeasonData, weeks: number[]): TradeResult[] {
         rosterId: rid, received, sentIds: sent,
         picksIn: t.picks.filter((p) => p.owner_id === rid).map((p) => `${p.season} R${p.round}`),
         picksOut: t.picks.filter((p) => p.previous_owner_id === rid).map((p) => `${p.season} R${p.round}`),
-        gain: sum(received.map((r) => r.startedPoints)), gaveUp: 0, net: 0, grade: 'C',
+        gain: sum(received.map((r) => r.startedPoints)), gaveUp: 0,
+        faabIn: sum(t.faab.filter((f) => f.to === rid).map((f) => f.amount)),
+        faabOut: sum(t.faab.filter((f) => f.from === rid).map((f) => f.amount)),
+        faabValue: 0, playersNet: 0, net: 0, grade: 'C',
       };
     });
     const stat = new Map<string, PlayerTradeStat>();
     for (const s of sides) for (const r of s.received) stat.set(r.playerId, r);
     for (const s of sides) s.gaveUp = sum(s.sentIds.map((id) => stat.get(id)?.startedPoints ?? 0));
-    const total = sum(sides.map((s) => s.gain));
+    const hasPlayers = sides.some((s) => s.received.length > 0);
+    const hasFaab = t.faab.length > 0;
+    const hasPicks = t.picks.length > 0;
+    const reason = !hasPlayers ? 'No players changed hands.'
+      : hasPicks ? 'Draft picks were part of the deal and their value is not known yet.'
+      : hasFaab && faabRate == null ? 'FAAB was part of the deal but this league has no waiver results to value it with.'
+      : null;
+    const graded = reason == null;
+    const rate = hasFaab && faabRate != null ? faabRate : 0;
+    const started = sum(sides.map((s) => s.gain));
+    const total = started + sum(t.faab.map((f) => f.amount)) * rate;
     for (const s of sides) {
-      s.net = s.gain - s.gaveUp;
-      s.grade = gradeFor(s.net, total);
+      s.playersNet = s.gain - s.gaveUp;
+      s.faabValue = (s.faabIn - s.faabOut) * rate;
+      s.net = s.playersNet + s.faabValue;
+      s.grade = graded ? gradeFor(s.net, total) : '–';
     }
-    out.push({ txn: t, sides, totalMoved: total });
+    out.push({
+      txn: t, sides, graded, reason, basis: !graded ? 'ungraded' : hasFaab ? 'faab' : 'players',
+      faabRate: hasFaab && faabRate != null ? faabRate : null, startedPoints: started, totalMoved: total,
+    });
   }
   return out;
 }
@@ -123,6 +167,8 @@ export function analyzeTrades(d: SeasonData, weeks: number[]): TradeResult[] {
 export interface TradeTeamSummary {
   rosterId: number;
   trades: number;
+  /** Trades that couldn't be graded; they are left out of the numbers below. */
+  ungraded: number;
   gain: number;
   gaveUp: number;
   net: number;
@@ -132,9 +178,10 @@ export interface TradeTeamSummary {
 
 export function tradeSummaries(d: SeasonData, trades: TradeResult[]): TradeTeamSummary[] {
   return d.teams.map((t) => {
-    const mine = trades.map((tr) => tr.sides.find((s) => s.rosterId === t.rosterId)).filter((s): s is TradeSide => !!s);
+    const involved = trades.filter((tr) => tr.sides.some((s) => s.rosterId === t.rosterId));
+    const mine = involved.filter((tr) => tr.graded).map((tr) => tr.sides.find((s) => s.rosterId === t.rosterId)!);
     return {
-      rosterId: t.rosterId, trades: mine.length, gain: sum(mine.map((s) => s.gain)), gaveUp: sum(mine.map((s) => s.gaveUp)),
+      rosterId: t.rosterId, trades: involved.length, ungraded: involved.length - mine.length, gain: sum(mine.map((s) => s.gain)), gaveUp: sum(mine.map((s) => s.gaveUp)),
       net: sum(mine.map((s) => s.net)), wins: mine.filter((s) => s.net > 0).length, losses: mine.filter((s) => s.net < 0).length,
     };
   });

@@ -9,7 +9,7 @@ import { contributions, sourceSplits, startRows } from './acquisition';
 import { playerTotals } from './players';
 import { analyzeDraft, outscoredByNext, outscoredPrevious, roundStats, steals, teamDrafts } from './draft';
 import { analyzeTrades, tradeSummaries } from './trades';
-import { analyzeClaims, biddingWars, faabSummaries } from './waivers';
+import { analyzeClaims, biddingWars, faabRate, faabSummaries } from './waivers';
 import { positionPoints, qbStacks, nemeses } from './positions';
 import { projectionRows, teamProjections } from './projections';
 import { loadHistory, ownerRecords, headToHead } from './history';
@@ -161,6 +161,51 @@ describe('demo league through the real loader', () => {
       }
     }
     expect(faabSummaries(d, claims)).toHaveLength(12);
+  });
+
+  it('trades with FAAB are valued at the league rate; trades with picks or no players are not graded', () => {
+    const rate = faabRate(analyzeClaims(d, d.regularWeeks));
+    expect(rate).not.toBeNull();
+    const trades = analyzeTrades(d, d.regularWeeks, rate);
+    const kinds = new Set(trades.map((t) => t.basis));
+    expect(kinds.has('players') && kinds.has('faab') && kinds.has('ungraded')).toBe(true);
+    // a player-for-FAAB trade exists in the demo, and neither side is automatically an A or an F
+    const sells = trades.filter((t) => t.txn.faab.length && t.sides.some((s) => s.received.length === 0));
+    expect(sells.length).toBeGreaterThan(0);
+    for (const t of trades) {
+      expect(t.startedPoints).toBeCloseTo(sum(t.sides.map((s) => s.gain)), 6);
+      if (t.txn.picks.length || !t.sides.some((s) => s.received.length)) {
+        expect(t.graded).toBe(false);
+        expect(t.sides.every((s) => s.grade === '–')).toBe(true);
+      } else {
+        expect(t.graded).toBe(true);
+        expect(t.sides.every((s) => 'ABCDF'.includes(s.grade))).toBe(true);
+      }
+      for (const s of t.sides) {
+        expect(s.playersNet).toBeCloseTo(s.gain - s.gaveUp, 6);
+        const f = t.txn.faab;
+        expect(s.faabIn).toBe(sum(f.filter((x) => x.to === s.rosterId).map((x) => x.amount)));
+        expect(s.net).toBeCloseTo(s.playersNet + s.faabValue, 6);
+      }
+      if (t.sides.length === 2) expect(t.sides[0].net + t.sides[1].net).toBeCloseTo(0, 6);
+    }
+    // the FAAB estimate moves the player-side's net toward the middle compared with ignoring FAAB
+    for (const t of sells) {
+      if (!t.graded) continue;
+      const seller = t.sides.find((s) => s.faabIn > 0)!;
+      expect(seller.faabValue).toBeCloseTo(seller.faabIn * rate!, 6);
+      expect(seller.net).toBeCloseTo(seller.playersNet + seller.faabIn * rate!, 6);
+    }
+    // team summaries only count graded trades and report how many were skipped
+    for (const x of tradeSummaries(d, trades)) {
+      const mine = trades.filter((t) => t.sides.some((s) => s.rosterId === x.rosterId));
+      expect(x.trades).toBe(mine.length);
+      expect(x.ungraded).toBe(mine.filter((t) => !t.graded).length);
+      expect(x.net).toBeCloseTo(sum(mine.filter((t) => t.graded).map((t) => t.sides.find((s) => s.rosterId === x.rosterId)!.net)), 6);
+    }
+    // without a rate FAAB trades can't be graded
+    const noRate = analyzeTrades(d, d.regularWeeks, null);
+    for (const t of noRate.filter((x) => x.txn.faab.length)) expect(t.graded).toBe(false);
   });
 
   it('start decisions agree with perfect lineups', () => {

@@ -196,7 +196,7 @@ function generate(seed: number, season: string, prevId: string | null, leagueId:
       }
     }
     // trades
-    if ([4, 6, 8, 10].includes(w) || (w === 7 && r() < 0.5)) {
+    if ([3, 4, 5, 6, 8, 9, 10, 12].includes(w) || (w === 7 && r() < 0.5)) {
       const a = 1 + Math.floor(r() * TEAMS);
       let b = 1 + Math.floor(r() * TEAMS);
       if (b === a) b = (a % TEAMS) + 1;
@@ -205,10 +205,21 @@ function generate(seed: number, season: string, prevId: string | null, leagueId:
       const give = pa_[Math.floor(r() * pa_.length)];
       const get = pb_[Math.floor(r() * pb_.length)];
       if (give && get) {
-        const pickSwap = r() < 0.4 ? [{ season, round: 2, roster_id: a, previous_owner_id: a, owner_id: b }] : [];
-        pushTxn({ type: 'trade', status: 'complete', leg: w, roster_ids: [a, b], adds: { [give]: b, [get]: a }, drops: { [give]: a, [get]: b }, draft_picks: pickSwap });
-        rosterOf(a)[rosterOf(a).indexOf(give)] = get; rosterOf(b)[rosterOf(b).indexOf(get)] = give;
-        owned.set(give, b); owned.set(get, a);
+        const kind = (a + w) % 4; // 0: player for FAAB only, 1: swap plus FAAB, otherwise a plain swap (sometimes with a pick)
+        if (kind === 0) {
+          const amount = Math.min(budget[b - 1], 8 + ((a * 7 + w) % 15));
+          pushTxn({ type: 'trade', status: 'complete', leg: w, roster_ids: [a, b], adds: { [give]: b }, drops: { [give]: a }, waiver_budget: [{ sender: b, receiver: a, amount }] });
+          budget[b - 1] -= amount; budget[a - 1] += amount;
+          rosterOf(a).splice(rosterOf(a).indexOf(give), 1); rosterOf(b).push(give);
+          owned.set(give, b);
+        } else {
+          const pickSwap = kind !== 1 && r() < 0.4 ? [{ season, round: 2, roster_id: a, previous_owner_id: a, owner_id: b }] : [];
+          const amount = kind === 1 ? Math.min(budget[a - 1], 5 + ((b * 3 + w) % 10)) : 0;
+          pushTxn({ type: 'trade', status: 'complete', leg: w, roster_ids: [a, b], adds: { [give]: b, [get]: a }, drops: { [give]: a, [get]: b }, draft_picks: pickSwap, waiver_budget: amount ? [{ sender: a, receiver: b, amount }] : [] });
+          if (amount) { budget[a - 1] -= amount; budget[b - 1] += amount; }
+          rosterOf(a)[rosterOf(a).indexOf(give)] = get; rosterOf(b)[rosterOf(b).indexOf(get)] = give;
+          owned.set(give, b); owned.set(get, a);
+        }
       }
     }
 

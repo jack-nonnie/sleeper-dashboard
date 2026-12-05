@@ -7,7 +7,7 @@ import { nemeses, nflExposure, positionPoints, qbStacks } from './positions';
 import { projectionRows, teamProjections } from './projections';
 import { computeStandings, powerRankings, scheduleLuck, scheduleSwap } from './standings';
 import { analyzeTrades, tradeMatrix, tradeSummaries } from './trades';
-import { analyzeClaims, biddingWars, faabSummaries, oneThatGotAway } from './waivers';
+import { analyzeClaims, biddingWars, faabRate, faabSummaries, oneThatGotAway } from './waivers';
 import { weeklyAwards, rankByWeek } from './weekly';
 
 /** Lazily computes and caches every analysis for one season + week scope. */
@@ -40,7 +40,8 @@ export class Analytics {
   get contribs() { return this.memo('contribs', () => contributions(this.starts)); }
   get totals() { return this.memo('totals', () => playerTotals(this.d, this.weeks, this.statPoints ?? undefined)); }
   get draft() { return this.memo('draft', () => analyzeDraft(this.d, this.totals, this.contribs)); }
-  get trades() { return this.memo('trades', () => analyzeTrades(this.d, this.weeks)); }
+  get faabRate() { return this.memo('faabRate', () => faabRate(this.claims)); }
+  get trades() { return this.memo('trades', () => analyzeTrades(this.d, this.weeks, this.faabRate)); }
   get tradeTeams() { return this.memo('tradeTeams', () => tradeSummaries(this.d, this.trades)); }
   get tradeNet() { return this.memo('tradeNet', () => tradeMatrix(this.d, this.trades)); }
   get claims() { return this.memo('claims', () => analyzeClaims(this.d, this.weeks)); }

@@ -78,6 +78,7 @@ export function normalizeTransactions(raw: SleeperTransaction[]): TxnN[] {
       adds: t.adds ?? {},
       drops: t.drops ?? {},
       picks: t.draft_picks ?? [],
+      faab: (t.waiver_budget ?? []).filter((b) => b.amount > 0).map((b) => ({ from: b.sender, to: b.receiver, amount: b.amount })),
       bid: t.settings?.waiver_bid ?? null,
     }))
     .sort((a, b) => a.created - b.created);

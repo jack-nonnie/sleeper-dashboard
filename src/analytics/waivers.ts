@@ -128,6 +128,14 @@ function impactOfMissedClaim(
   };
 }
 
+/** League-wide started points per FAAB dollar on winning waiver bids; null when there is nothing to base it on. */
+export function faabRate(claims: Claim[]): number | null {
+  const paid = claims.filter((c) => (c.bid ?? 0) > 0);
+  const spent = sum(paid.map((c) => c.bid ?? 0));
+  const pts = sum(paid.map((c) => c.startedPoints));
+  return spent > 0 && pts > 0 ? pts / spent : null;
+}
+
 export interface TeamFaab {
   rosterId: number;
   claims: number;

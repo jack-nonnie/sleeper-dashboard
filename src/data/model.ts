@@ -45,6 +45,8 @@ export interface TxnN {
   adds: Record<string, number>;
   drops: Record<string, number>;
   picks: SleeperTransaction['draft_picks'];
+  /** FAAB dollars that changed hands in a trade. */
+  faab: { from: number; to: number; amount: number }[];
   bid: number | null;
 }
 
