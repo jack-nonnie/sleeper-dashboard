@@ -39,7 +39,16 @@ export default function Players() {
             grid: { left: 8, right: 16, top: 36, bottom: 8, containLabel: true },
             xAxis: { type: 'value', ...axis() },
             yAxis: { type: 'category', inverse: true, data: order.map((t) => t.name), ...axis({ axisLabel: { color: TEXT, fontSize: 11 }, splitLine: { show: false } }) },
-            tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+            tooltip: {
+              trigger: 'axis', axisPointer: { type: 'shadow' },
+              formatter: (ps: unknown) => {
+                const arr = ps as { axisValue: string; seriesName: string; value: number; marker: string; dataIndex: number }[];
+                const id = order[arr[0].dataIndex].rosterId;
+                const total = sum(positions.map((pos) => byTeam.get(id)?.[pos] ?? 0));
+                const lines = arr.filter((x) => x.value > 0).map((x) => `${x.marker}${x.seriesName} ${fmt(x.value, 0)} (${pct(x.value / (total || 1))})`);
+                return `<b>${arr[0].axisValue}</b><br/>${lines.join('<br/>')}<br/><span style="color:${TEXT_2}">Total ${fmt(total, 0)}</span>`;
+              },
+            },
             series: positions.map((pos) => ({
               name: pos, type: 'bar', stack: 'p', barWidth: 14, itemStyle: { color: POS_COLOR[pos] ?? MUTED, borderColor: SURFACE, borderWidth: 1 },
               data: order.map((t) => +(byTeam.get(t.rosterId)?.[pos] ?? 0).toFixed(1)),
