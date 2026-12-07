@@ -1,9 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { demoPlayers, demoSource, DEMO_LEAGUE_ID, demoProjections } from '../data/demo';
-import { loadSeason } from '../data/loadSeason';
+import { fitPositions, loadSeason } from '../data/loadSeason';
 import { loadPriorOrigins } from '../data/origins';
 import { playerOf, type SeasonData } from '../data/model';
 import { computeStandings, scheduleLuck, scheduleSwap, sortStandings } from './standings';
+import { leaguePositions, slotPos } from './lineup';
 import { analyzeDecisions, analyzeLineups, summarizeLineups } from './lineups';
 import { buildAcquisitionIndex } from './acquisition';
 import { contributions, sourceSplits, startRows } from './acquisition';
@@ -459,5 +460,42 @@ describe('demo league through the real loader', () => {
     for (const sp of split) expect(sum(Object.values(sp.starts))).toBe(sp.totalStarts);
     // a redraft league is unaffected
     expect(startRows(d, d.regularWeeks).some((r) => r.source === 'initial_draft' || r.source === 'rookie_draft')).toBe(false);
+  });
+
+  it('two-way players listed as DB never create a DB position in a league that cannot start one', () => {
+    const starts = startRows(d, d.regularWeeks);
+    const wr = starts.find((r) => r.slot === 'WR')!;
+    const flexRow = starts.find((r) => r.slot === 'FLEX' && playerOf(d, r.playerId).pos === 'RB')!;
+    const twoWay = (id: string) => ({ ...playerOf(d, id), pos: 'DB', positions: ['DB', playerOf(d, id).pos] });
+    const odd: SeasonData = { ...d, players: { ...d.players, [wr.playerId]: twoWay(wr.playerId), [flexRow.playerId]: twoWay(flexRow.playerId) } };
+    // loading normalizes the dictionary to what the league can start
+    const fixed = fitPositions(odd.players, d.slots);
+    expect(fixed[wr.playerId].pos).toBe('WR');
+    expect(fixed[flexRow.playerId].pos).toBe('RB');
+    expect(fixed[wr.playerId]).not.toBe(odd.players[wr.playerId]);
+    expect(fitPositions(d.players, d.slots)).toBe(d.players); // nothing to change: same object, no copy
+    // even without that, anything aggregated by position uses the slot he started in
+    const rows = startRows(odd, odd.regularWeeks);
+    const pp = positionPoints(odd, rows);
+    expect(pp.positions).not.toContain('DB');
+    expect(flexStarts(odd, odd.regularWeeks).some((f) => f.pos === 'DB')).toBe(false);
+    expect(projectionRows(odd, demoProjections(DEMO_LEAGUE_ID)!, odd.regularWeeks).some((r) => r.started && r.pos === 'DB')).toBe(false);
+    // his points land under the position of the slot he filled
+    const base = positionPoints(d, startRows(d, d.regularWeeks));
+    for (const pos of base.positions) expect(sum([...pp.byTeam.values()].map((m) => m[pos] ?? 0))).toBeCloseTo(sum([...base.byTeam.values()].map((m) => m[pos] ?? 0)), 4);
+  });
+
+  it('slotPos and leaguePositions follow the lineup (IDP slots keep DB)', () => {
+    expect(slotPos('WR', { pos: 'DB', positions: ['DB'] })).toBe('WR');
+    expect(slotPos('FLEX', { pos: 'DB', positions: ['DB', 'WR'] })).toBe('WR');
+    expect(slotPos('FLEX', { pos: 'TE', positions: ['TE'] })).toBe('TE');
+    expect(slotPos('WEIRD', { pos: 'QB', positions: ['QB'] })).toBe('QB');
+    expect(slotPos(undefined, { pos: 'RB', positions: ['RB'] })).toBe('RB');
+    expect([...leaguePositions(['QB', 'RB', 'FLEX', 'K', 'DEF'])].sort()).toEqual(['DEF', 'K', 'QB', 'RB', 'TE', 'WR']);
+    const idp = ['QB', 'RB', 'WR', 'DL', 'LB', 'IDP_FLEX'];
+    expect(leaguePositions(idp).has('DB')).toBe(true);
+    const dbOnly = { id: 'x', name: 'x', pos: 'DB', positions: ['DB'], team: 'X', age: null, exp: null };
+    expect(fitPositions({ x: dbOnly }, idp).x.pos).toBe('DB');
+    expect(slotPos('IDP_FLEX', dbOnly)).toBe('DB');
   });
 });

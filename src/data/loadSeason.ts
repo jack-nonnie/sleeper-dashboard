@@ -3,6 +3,7 @@ import type {
   SleeperBracketMatch, SleeperDraft, SleeperDraftPick, SleeperLeague, SleeperMatchup,
   SleeperRoster, SleeperTransaction, SleeperUser,
 } from '../api/types';
+import { leaguePositions } from '../analytics/lineup';
 import type { DraftPickN, SeasonData, Team, TeamWeek, TxnN } from './model';
 
 /** Anything that can answer Sleeper-shaped requests. The demo league implements this too. */
@@ -64,6 +65,25 @@ export function normalizeMatchups(week: number, rows: SleeperMatchup[]): TeamWee
       oppPoints: opp?.points ?? null,
     };
   });
+}
+
+/**
+ * Sleeper lists some two-way players under a position this league can't start (a CB who is also a WR is "DB").
+ * Where one of a player's fantasy positions fits the league's lineup, show that one instead. Returns a copy
+ * only when something changes, so the shared cached dictionary is never modified.
+ */
+export function fitPositions(players: Record<string, PlayerInfo>, slots: string[]): Record<string, PlayerInfo> {
+  const ok = leaguePositions(slots);
+  if (!ok.size) return players;
+  let out: Record<string, PlayerInfo> | null = null;
+  for (const [id, p] of Object.entries(players)) {
+    if (ok.has(p.pos)) continue;
+    const pos = p.positions.find((x) => ok.has(x));
+    if (!pos) continue;
+    out ??= { ...players };
+    out[id] = { ...p, pos };
+  }
+  return out ?? players;
 }
 
 export function normalizeTransactions(raw: SleeperTransaction[]): TxnN[] {
@@ -182,7 +202,7 @@ export async function loadSeason(
     transactions: normalizeTransactions(rawTxns.flat()),
     draft,
     picks: normalizePicks(rawPicks, draft, teams),
-    players,
+    players: fitPositions(players, startingSlots(league.roster_positions ?? [])),
     winnersBracket: wb,
     losersBracket: lb,
   };

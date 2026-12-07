@@ -1,15 +1,17 @@
 import { playerOf, type SeasonData } from '../data/model';
+import { slotPos } from './lineup';
 import type { StartRow } from './acquisition';
 import { mean, sum } from './util';
 
 /** Started points by position for every team. */
 export function positionPoints(d: SeasonData, rows: StartRow[]) {
-  const positions = [...new Set(rows.map((r) => playerOf(d, r.playerId).pos))];
+  const posOf = (r: StartRow) => slotPos(r.slot, playerOf(d, r.playerId));
+  const positions = [...new Set(rows.map(posOf))];
   const order = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF', 'DL', 'LB', 'DB'];
   positions.sort((a, b) => (order.indexOf(a) + 100) % 100 - (order.indexOf(b) + 100) % 100);
   const byTeam = new Map<number, Record<string, number>>(d.teams.map((t) => [t.rosterId, {}]));
   for (const r of rows) {
-    const pos = playerOf(d, r.playerId).pos;
+    const pos = posOf(r);
     const m = byTeam.get(r.rosterId);
     if (m) m[pos] = (m[pos] ?? 0) + r.points;
   }
@@ -50,11 +52,11 @@ export function qbStacks(d: SeasonData, weeks: number[]): StackStat[] {
     for (const w of weeks) {
       const tw = d.byWeek.get(w)?.find((r) => r.rosterId === t.rosterId);
       if (!tw) continue;
-      const st = tw.starters.map((id, i) => ({ id, pts: tw.startersPoints[i] ?? 0 })).filter((s) => s.id && s.id !== '0');
-      const qbs = st.filter((s) => playerOf(d, s.id).pos === 'QB');
+      const st = tw.starters.map((id, i) => ({ id, pts: tw.startersPoints[i] ?? 0, pos: slotPos(d.slots[i], playerOf(d, id)) })).filter((s) => s.id && s.id !== '0');
+      const qbs = st.filter((s) => s.pos === 'QB');
       for (const qb of qbs) {
         const team = playerOf(d, qb.id).team;
-        const catchers = st.filter((s) => ['WR', 'TE'].includes(playerOf(d, s.id).pos) && playerOf(d, s.id).team === team);
+        const catchers = st.filter((s) => ['WR', 'TE'].includes(s.pos) && playerOf(d, s.id).team === team);
         if (!catchers.length) continue;
         count++;
         points += qb.pts + catchers.reduce((a, c) => a + c.pts, 0);

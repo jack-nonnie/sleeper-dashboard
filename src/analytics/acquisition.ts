@@ -86,6 +86,8 @@ export interface StartRow {
   playerId: string;
   points: number;
   source: Source;
+  /** The lineup slot he started in. */
+  slot: string;
 }
 
 export function startRows(d: SeasonData, weeks: number[], prior?: PriorOrigins | null): StartRow[] {
@@ -99,6 +101,7 @@ export function startRows(d: SeasonData, weeks: number[], prior?: PriorOrigins |
           week: w, rosterId: tw.rosterId, playerId: pid,
           points: tw.startersPoints[i] ?? tw.playersPoints[pid] ?? 0,
           source: idx.sourceAt(tw.rosterId, pid, w),
+          slot: d.slots[i] ?? '',
         });
       });
     }

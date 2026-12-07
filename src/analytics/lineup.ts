@@ -9,6 +9,25 @@ export const SLOT_POSITIONS: Record<string, string[]> = {
   DL: ['DL'], LB: ['LB'], DB: ['DB'],
 };
 
+/** Every position the league's starting slots can hold (a standard league has no DL/LB/DB, for instance). */
+export function leaguePositions(slots: string[]): Set<string> {
+  const out = new Set<string>();
+  for (const s of slots) for (const p of SLOT_POSITIONS[s] ?? [s]) out.add(p);
+  return out;
+}
+
+/**
+ * The position to credit a player with when he filled `slot`. A single-position slot says it outright; a flex
+ * slot takes the first of his positions that slot accepts. This keeps two-way players (listed as DB but
+ * fantasy-eligible at WR, say) from appearing as a position the league cannot even start.
+ */
+export function slotPos(slot: string | undefined, info: { pos: string; positions: string[] }): string {
+  const allowed = slot ? SLOT_POSITIONS[slot] : undefined;
+  if (!allowed) return info.pos;
+  if (allowed.length === 1) return allowed[0];
+  return [info.pos, ...info.positions].find((p) => allowed.includes(p)) ?? info.pos;
+}
+
 export function canFill(slot: string, positions: string[]): boolean {
   const allowed = SLOT_POSITIONS[slot];
   if (!allowed) return positions.includes(slot);

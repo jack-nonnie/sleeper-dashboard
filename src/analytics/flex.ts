@@ -1,5 +1,5 @@
 import { playerOf, type SeasonData } from '../data/model';
-import { canFill, SLOT_POSITIONS } from './lineup';
+import { canFill, slotPos, SLOT_POSITIONS } from './lineup';
 import { mean, sum } from './util';
 
 /** A lineup slot that more than one position can fill (FLEX, SUPER_FLEX, REC_FLEX, ...). */
@@ -59,7 +59,7 @@ export function flexStarts(d: SeasonData, weeks: number[]): FlexStart[] {
           if (pts > altPts) { altPts = pts; altId = b; }
         }
         out.push({
-          week: w, rosterId: tw.rosterId, slotIndex: fs.index, playerId: id, pos: playerOf(d, id).pos, points,
+          week: w, rosterId: tw.rosterId, slotIndex: fs.index, playerId: id, pos: slotPos(fs.slot, playerOf(d, id)), points,
           altId, altPts: altId ? altPts : 0, left: altId ? Math.max(0, altPts - points) : 0,
         });
       }

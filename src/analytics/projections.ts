@@ -1,6 +1,6 @@
 import { playerOf, type Projections, type SeasonData } from '../data/model';
 import { flexSlots } from './flex';
-import { optimalLineup } from './lineup';
+import { optimalLineup, slotPos } from './lineup';
 import { sum } from './util';
 
 export interface ProjectionRow {
@@ -25,10 +25,12 @@ export function projectionRows(d: SeasonData, proj: Projections, weeks: number[]
     for (const tw of d.byWeek.get(w) ?? []) {
       const started = new Set(tw.starters);
       const inFlex = new Set(tw.starters.filter((id, i) => flexIdx.has(i) && id && id !== '0'));
+      const slotOf = new Map<string, string>();
+      tw.starters.forEach((id, i) => { if (id && id !== '0') slotOf.set(id, d.slots[i]); });
       for (const pid of tw.players) {
         const p = pw.get(pid);
         if (p == null) continue;
-        rows.push({ week: w, rosterId: tw.rosterId, playerId: pid, started: started.has(pid), pos: playerOf(d, pid).pos, inFlex: inFlex.has(pid), projected: p, actual: tw.playersPoints[pid] ?? 0 });
+        rows.push({ week: w, rosterId: tw.rosterId, playerId: pid, started: started.has(pid), pos: slotPos(slotOf.get(pid), playerOf(d, pid)), inFlex: inFlex.has(pid), projected: p, actual: tw.playersPoints[pid] ?? 0 });
       }
     }
   }
