@@ -12,6 +12,8 @@ export const MUTED = '#4a4a4a';
 /** One color per acquisition source; slots follow the palette order. */
 export const SOURCE_COLOR: Record<Source, string> = {
   draft: SERIES[0],
+  initial_draft: SERIES[0],
+  rookie_draft: SERIES[5],
   waiver: SERIES[1],
   free_agent: SERIES[2],
   trade: SERIES[3],

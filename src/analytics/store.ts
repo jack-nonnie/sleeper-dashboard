@@ -1,5 +1,5 @@
 import type { Projections, SeasonData, StatPoints } from '../data/model';
-import { buildAcquisitionIndex, contributions, sourceSplits, startRows } from './acquisition';
+import { buildAcquisitionIndex, contributions, isDynasty, sourceSplits, startRows, type PriorOrigins } from './acquisition';
 import { analyzeDraft } from './draft';
 import { flexByPosition, flexStarts, teamFlex } from './flex';
 import { analyzeDecisions, analyzeLineups, summarizeLineups, swapLeaders } from './lineups';
@@ -19,6 +19,8 @@ export class Analytics {
     readonly weeks: number[],
     readonly proj: Projections | null,
     readonly statPoints: StatPoints | null,
+    /** Dynasty leagues: where players already on a roster at the start of the season came from. */
+    readonly prior: PriorOrigins | null = null,
   ) {}
 
   private memo<T>(key: string, fn: () => T): T {
@@ -26,6 +28,7 @@ export class Analytics {
     return this.cache.get(key) as T;
   }
 
+  get dynasty() { return isDynasty(this.d); }
   get teamIds() { return this.d.teams.map((t) => t.rosterId); }
   get standings() { return this.memo('standings', () => computeStandings(this.d, this.weeks)); }
   get power() { return this.memo('power', () => powerRankings(this.standings)); }
@@ -35,8 +38,8 @@ export class Analytics {
   get lineupSummary() { return this.memo('lineupSummary', () => summarizeLineups(this.lineups, this.teamIds)); }
   get swaps() { return this.memo('swaps', () => this.lineups.flatMap((l) => l.swaps)); }
   get swapLeaders() { return this.memo('swapLeaders', () => swapLeaders(this.swaps)); }
-  get decisions() { return this.memo('decisions', () => analyzeDecisions(this.d, this.weeks, buildAcquisitionIndex(this.d).sourceAt)); }
-  get starts() { return this.memo('starts', () => startRows(this.d, this.weeks)); }
+  get decisions() { return this.memo('decisions', () => analyzeDecisions(this.d, this.weeks, buildAcquisitionIndex(this.d, this.prior).sourceAt)); }
+  get starts() { return this.memo('starts', () => startRows(this.d, this.weeks, this.prior)); }
   get splits() { return this.memo('splits', () => sourceSplits(this.d, this.starts)); }
   get contribs() { return this.memo('contribs', () => contributions(this.starts)); }
   get totals() { return this.memo('totals', () => playerTotals(this.d, this.weeks, this.statPoints ?? undefined)); }

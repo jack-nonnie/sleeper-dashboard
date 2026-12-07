@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { demoPlayers, demoSource, DEMO_LEAGUE_ID, demoProjections } from '../data/demo';
 import { loadSeason } from '../data/loadSeason';
+import { loadPriorOrigins } from '../data/origins';
 import { playerOf, type SeasonData } from '../data/model';
 import { computeStandings, scheduleLuck, scheduleSwap, sortStandings } from './standings';
 import { analyzeDecisions, analyzeLineups, summarizeLineups } from './lineups';
@@ -433,5 +434,30 @@ describe('demo league through the real loader', () => {
     expect(sum(owners.map((o) => o.titles))).toBe(3);
     const hh = headToHead(h, owners);
     expect(sum(hh.wins.flat())).toBeGreaterThan(100);
+  });
+
+  it('dynasty demo: carried-over players are traced to initial draft, rookie draft, waiver, free agent or trade', async () => {
+    const id = 'demo-dynasty';
+    const dd = await loadSeason(id, { source: demoSource, players: demoPlayers(id), isDemo: true });
+    expect(dd.league.settings.type).toBe(2);
+    expect(dd.picks).toHaveLength(36); // a 3-round rookie draft this season
+    const prior = await loadPriorOrigins(id, demoSource);
+    expect(prior.seasons).toBe(2);
+    const rows = startRows(dd, dd.regularWeeks, prior);
+    const kinds = new Set(rows.map((r) => r.source));
+    expect(kinds.has('initial_draft') && kinds.has('rookie_draft') && kinds.has('waiver') && kinds.has('trade')).toBe(true);
+    expect(kinds.has('draft')).toBe(false);
+    expect(kinds.has('carried')).toBe(false); // every player on a roster has a traceable add
+    // without history the same rows leave carried-over players unattributed
+    const bare = startRows(dd, dd.regularWeeks);
+    expect(bare.filter((r) => r.source === 'carried').length).toBeGreaterThan(rows.length / 2);
+    // rookies drafted this season are the only 'rookie_draft' players who were not carried over
+    const thisYear = new Set(dd.picks.map((p) => `${p.rosterId}:${p.playerId}`));
+    expect(rows.some((r) => r.source === 'rookie_draft' && thisYear.has(`${r.rosterId}:${r.playerId}`))).toBe(true);
+    // totals still add up
+    const split = sourceSplits(dd, rows);
+    for (const sp of split) expect(sum(Object.values(sp.starts))).toBe(sp.totalStarts);
+    // a redraft league is unaffected
+    expect(startRows(d, d.regularWeeks).some((r) => r.source === 'initial_draft' || r.source === 'rookie_draft')).toBe(false);
   });
 });

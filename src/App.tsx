@@ -6,6 +6,7 @@ import { Analytics } from './analytics/store';
 import { Card, Note, Segmented, Select } from './components/ui';
 import { demoPlayers, demoProjections, demoSource, DEMO_LEAGUE_ID } from './data/demo';
 import { loadSeason } from './data/loadSeason';
+import { loadPriorOrigins } from './data/origins';
 import { loadProjections, loadStatPoints } from './data/stats';
 import { DashCtx, type Scope } from './state';
 
@@ -82,7 +83,7 @@ function Dashboard({ league, tab, setTab, scope, setScope, onLeave, onLeague }: 
   const season = useQuery({
     queryKey: ['season', league],
     queryFn: () => loadSeason(league, {
-      source: isDemo ? demoSource : undefined, players: isDemo ? demoPlayers() : undefined, isDemo,
+      source: isDemo ? demoSource : undefined, players: isDemo ? demoPlayers(league) : undefined, isDemo,
       onProgress: (done, total, label) => setProgress({ done, total, label }),
     }),
   });
@@ -95,6 +96,10 @@ function Dashboard({ league, tab, setTab, scope, setScope, onLeave, onLeague }: 
   const stats = useQuery({
     queryKey: ['stats', league], enabled: !!d && !isDemo,
     queryFn: () => loadStatPoints(d!, d!.regularWeeks),
+  });
+  const prior = useQuery({
+    queryKey: ['prior', league], enabled: !!d && d.league.settings.type === 2,
+    queryFn: () => loadPriorOrigins(league, isDemo ? demoSource : sleeper),
   });
   const chain = useQuery({
     queryKey: ['chain', league], enabled: !!d,
@@ -126,8 +131,8 @@ function Dashboard({ league, tab, setTab, scope, setScope, onLeave, onLeague }: 
   }, [chain.data]);
 
   const a = useMemo(
-    () => (d ? new Analytics(d, scope === 'all' ? allWeeks : d.regularWeeks, proj.data ?? null, stats.data ?? null) : null),
-    [d, scope, allWeeks, proj.data, stats.data],
+    () => (d ? new Analytics(d, scope === 'all' ? allWeeks : d.regularWeeks, proj.data ?? null, stats.data ?? null, prior.data ?? null) : null),
+    [d, scope, allWeeks, proj.data, stats.data, prior.data],
   );
   const Active = TABS.find((t) => t.id === tab)!.C;
 

@@ -62,9 +62,13 @@ function makePlayers(r: () => number): Record<string, DemoPlayer> {
 
 const projCache = new Map<string, Projections>();
 
-function generate(seed: number, season: string, prevId: string | null, leagueId: string): Gen {
+/** Dynasty demo: one shared player pool, rosters carried over from last season, and a short rookie draft. */
+interface Dynasty { players: Record<string, DemoPlayer>; carry: string[][] | null }
+const ROOKIE_ROUNDS = 3;
+
+function generate(seed: number, season: string, prevId: string | null, leagueId: string, dyn?: Dynasty): Gen {
   const r = rng(seed);
-  const players = makePlayers(r);
+  const players = dyn ? dyn.players : makePlayers(r);
   const ids = Object.keys(players);
   const owners = MANAGERS.map((m, i) => ({ id: `u${i + 1}`, name: m, team: TEAM_NAMES[i], iq: 0.7 + 0.3 * rng(i * 77 + 3)() }));
   const users: SleeperUser[] = owners.map((o) => ({ user_id: o.id, display_name: o.name, avatar: null, metadata: { team_name: o.team } }));
@@ -74,9 +78,17 @@ function generate(seed: number, season: string, prevId: string | null, leagueId:
   const adp = ids.map((id) => ({ id, v: players[id].skill - repl[players[id].pos] * 0.55 })).sort((a, b) => b.v - a.v).map((x) => x.id);
   const owned = new Map<string, number>();
   const rosterPlayers: string[][] = Array.from({ length: TEAMS }, () => []);
+  const rounds = dyn?.carry ? ROOKIE_ROUNDS : ROUNDS;
+  if (dyn?.carry) {
+    // Offseason: each team keeps its roster but quietly cuts its three weakest skill players to make room for rookies.
+    dyn.carry.forEach((prev, i) => {
+      const cut = new Set(prev.filter((id) => !['K', 'DEF', 'QB'].includes(players[id].pos)).sort((a, b) => players[a].skill - players[b].skill).slice(0, 3));
+      for (const id of prev) if (!cut.has(id)) { rosterPlayers[i].push(id); owned.set(id, i + 1); }
+    });
+  }
   const picks: SleeperDraftPick[] = [];
   const caps: Record<string, number> = { QB: 3, RB: 7, WR: 7, TE: 3, K: 1, DEF: 1 };
-  for (let round = 1; round <= ROUNDS; round++) {
+  for (let round = 1; round <= rounds; round++) {
     for (let s = 0; s < TEAMS; s++) {
       const slot = round % 2 ? s : TEAMS - 1 - s;
       const have = rosterPlayers[slot];
@@ -100,7 +112,7 @@ function generate(seed: number, season: string, prevId: string | null, leagueId:
   }
   const draft: SleeperDraft = {
     draft_id: `${leagueId}-draft`, type: 'snake', status: 'complete', season,
-    settings: { rounds: ROUNDS, teams: TEAMS }, draft_order: null,
+    settings: { rounds, teams: TEAMS }, draft_order: null,
     slot_to_roster_id: Object.fromEntries(Array.from({ length: TEAMS }, (_, i) => [String(i + 1), i + 1])),
   };
 
@@ -302,21 +314,34 @@ function generate(seed: number, season: string, prevId: string | null, leagueId:
     league_id: leagueId, name: 'Demo League', season, status: 'complete', sport: 'nfl', draft_id: draft.draft_id, previous_league_id: prevId,
     total_rosters: TEAMS, avatar: null, roster_positions: ROSTER_POSITIONS,
     scoring_settings: { pass_yd: 0.04, pass_td: 4, rec: 1, rec_yd: 0.1, rec_td: 6, rush_yd: 0.1, rush_td: 6 },
-    settings: { playoff_week_start: REG_WEEKS + 1, last_scored_leg: FINAL_WEEK, leg: FINAL_WEEK, waiver_budget: 100, type: 0, num_teams: TEAMS, playoff_teams: 4 },
+    settings: { playoff_week_start: REG_WEEKS + 1, last_scored_leg: FINAL_WEEK, leg: FINAL_WEEK, waiver_budget: 100, type: dyn ? 2 : 0, num_teams: TEAMS, playoff_teams: 4 },
   };
   return { league, users, rosters, draft, picks, matchups, txns, winners: bracket, players, weekly };
 }
 
-const SEASONS: Record<string, { seed: number; season: string; prev: string | null }> = {
+const SEASONS: Record<string, { seed: number; season: string; prev: string | null; dynasty?: boolean }> = {
   demo: { seed: 2025, season: '2025', prev: 'demo-2024' },
   'demo-2024': { seed: 2024, season: '2024', prev: 'demo-2023' },
   'demo-2023': { seed: 2023, season: '2023', prev: null },
+  // A dynasty version of the same league (open it with ?league=demo-dynasty).
+  'demo-dynasty': { seed: 3025, season: '2025', prev: 'demo-dynasty-2024', dynasty: true },
+  'demo-dynasty-2024': { seed: 3024, season: '2024', prev: 'demo-dynasty-2023', dynasty: true },
+  'demo-dynasty-2023': { seed: 3023, season: '2023', prev: null, dynasty: true },
 };
+let dynastyPlayers: Record<string, DemoPlayer> | null = null;
 const cache = new Map<string, Gen>();
 function get(id: string): Gen | null {
   const cfg = SEASONS[id];
   if (!cfg) return null;
-  if (!cache.has(id)) cache.set(id, generate(cfg.seed, cfg.season, cfg.prev, id));
+  if (!cache.has(id)) {
+    let dyn: Dynasty | undefined;
+    if (cfg.dynasty) {
+      dynastyPlayers ??= makePlayers(rng(777));
+      const before = cfg.prev ? get(cfg.prev) : null;
+      dyn = { players: dynastyPlayers, carry: before ? before.rosters.map((x) => x.players ?? []) : null };
+    }
+    cache.set(id, generate(cfg.seed, cfg.season, cfg.prev, id, dyn));
+  }
   return cache.get(id)!;
 }
 
@@ -335,8 +360,8 @@ export const demoSource: Source = {
   draftPicks: async (id) => get(id.replace(/-draft$/, ''))?.picks ?? null,
 };
 
-export function demoPlayers(): Record<string, PlayerInfo> {
-  return get(DEMO_LEAGUE_ID)!.players;
+export function demoPlayers(leagueId: string = DEMO_LEAGUE_ID): Record<string, PlayerInfo> {
+  return (get(leagueId) ?? get(DEMO_LEAGUE_ID))!.players;
 }
 
 export function demoProjections(leagueId: string): Projections | null {

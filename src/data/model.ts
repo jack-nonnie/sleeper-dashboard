@@ -50,7 +50,7 @@ export interface TxnN {
   bid: number | null;
 }
 
-export type Source = 'draft' | 'keeper' | 'waiver' | 'free_agent' | 'trade' | 'commissioner' | 'carried';
+export type Source = 'draft' | 'initial_draft' | 'rookie_draft' | 'keeper' | 'waiver' | 'free_agent' | 'trade' | 'commissioner' | 'carried';
 
 export interface SeasonData {
   leagueId: string;
@@ -98,10 +98,12 @@ export function teamName(d: Pick<SeasonData, 'teamById'>, rosterId: number): str
 
 export const SOURCE_LABEL: Record<Source, string> = {
   draft: 'Draft',
+  initial_draft: 'Initial draft',
+  rookie_draft: 'Rookie draft',
   keeper: 'Keeper',
   waiver: 'Waiver',
   free_agent: 'Free agent',
   trade: 'Trade',
   commissioner: 'Commissioner',
-  carried: 'Carried over',
+  carried: 'Unknown origin',
 };
