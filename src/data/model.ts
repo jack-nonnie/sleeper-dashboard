@@ -105,5 +105,5 @@ export const SOURCE_LABEL: Record<Source, string> = {
   free_agent: 'Free agent',
   trade: 'Trade',
   commissioner: 'Commissioner',
-  carried: 'Unknown origin',
+  carried: 'Carried over',
 };

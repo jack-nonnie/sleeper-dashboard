@@ -56,9 +56,9 @@ export default function Sources() {
         A starter's source is how that team <i>acquired</i> him: the latest completed add to that roster (draft pick, waiver claim, free-agent pickup, or trade) at or before the week he started. Failed claims never count. Only starters' points are counted.
         {a.dynasty && (a.prior ? (
           <>
-            {' '}This is a dynasty league, so a player who was already on the roster when the season began is traced back through {a.prior.seasons === 0 ? 'earlier seasons (none are linked)' : `the ${a.prior.seasons} earlier season${a.prior.seasons === 1 ? '' : 's'}`} to the way that team first got him: the <b className="text-[var(--text)]">initial draft</b> (the league's first draft), a <b className="text-[var(--text)]">rookie draft</b> (any later draft), waiver, free agent or trade. If a team re-acquired a player, the latest add counts. <b className="text-[var(--text)]">Unknown origin</b> means no add was found, for example when the league's history on Sleeper starts after he joined the roster.
+            {' '}This is a dynasty league, so a player who was already on the roster when the season began is traced back through {a.prior.seasons === 0 ? 'earlier seasons (none are linked)' : `the ${a.prior.seasons} earlier season${a.prior.seasons === 1 ? '' : 's'}`} to the way that team first got him: the <b className="text-[var(--text)]">initial draft</b> (the league's first draft), a <b className="text-[var(--text)]">rookie draft</b> (any later draft), waiver, free agent or trade. If a team re-acquired a player, the latest add counts. <b className="text-[var(--text)]">Carried over</b> means no add was found, for example when the league's history on Sleeper starts after he joined the roster.
           </>
-        ) : ' Earlier seasons are still loading (or couldn\'t be read), so players who were already on a roster at the start of this season may show as Unknown origin for now.')}
+        ) : ' Earlier seasons are still loading (or couldn\'t be read), so players who were already on a roster at the start of this season may show as Carried over for now.')}
       </Note>
       <Grid>
         <Card title="Share of points scored, by source" subtitle="Where each team's starter points came from.">
