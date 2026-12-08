@@ -48,11 +48,9 @@ Use the season picker (top right) to switch seasons and the toggle to include pl
 - Player positions and NFL teams come from the current player list, not as of the week played.
 - Sleeper only exposes historical rosters through each week's matchup `players` list, so players on IR in a past week can't be distinguished from bench players.
 
-## Analytics (optional)
+## Analytics
 
-Visit counting is off unless the build has `VITE_GOATCOUNTER_CODE` set to a [GoatCounter](https://www.goatcounter.com) site code. When on, each league opened sends one anonymous hit with the page `/league/<id>` (demo leagues send `/demo`, and the home page `/`). There are no cookies and no API key; the GoatCounter dashboard's Pages table shows visitors per league ID. Ad blockers block it, so treat the numbers as a floor. Local development, tests and builds without the variable never send anything.
-
-To turn it on for a Cloudflare deployment, add `VITE_GOATCOUNTER_CODE` under the project's **Settings → Build → Variables and secrets** (the build list, not the runtime Variables and Secrets list; Vite reads it at build time) and redeploy. To check it, open the site with DevTools → Network and look for a request to `<code>.goatcounter.com/count`.
+Each league opened sends one anonymous hit to [GoatCounter](https://www.goatcounter.com) (site code `jacknonnie`, set in `src/track.ts`) with the page `/league/<id>`; demo leagues send `/demo` and the home page `/`. There are no cookies and no API key. The GoatCounter dashboard's Pages table shows visitors per league ID. Ad blockers block it, so treat the numbers as a floor, and GoatCounter ignores visits from localhost. To use another counter, or switch counting off, build with `VITE_GOATCOUNTER_CODE` set to a different code or to an empty string. To check it on the live site, open DevTools → Network and look for a request to `jacknonnie.goatcounter.com/count`.
 
 ## Deploying
 

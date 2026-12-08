@@ -1,7 +1,6 @@
 /**
  * Optional, anonymous visit counting with GoatCounter (https://www.goatcounter.com): no cookies, no API key.
- * It only runs in a build that has VITE_GOATCOUNTER_CODE set, so local development, tests and screenshots
- * never count. Each league opened is recorded once per page load as the page `/league/<id>`, and the home
+ * GoatCounter itself ignores visits from localhost, so local development and screenshots never count. Each league opened is recorded once per page load as the page `/league/<id>`, and the home
  * page (no league yet) as `/`, so the site's visitor total also includes people who never open a league.
  */
 
@@ -48,4 +47,7 @@ const browserDeps: TrackDeps = {
   counter: () => (window as unknown as { goatcounter?: Counter }).goatcounter,
 };
 
-export const trackLeague = createTracker(import.meta.env.VITE_GOATCOUNTER_CODE, browserDeps);
+/** This site's GoatCounter code (a public identifier, not a secret). Build with VITE_GOATCOUNTER_CODE set to another code, or to an empty string, to change or switch it off. */
+export const DEFAULT_CODE = 'jacknonnie';
+
+export const trackLeague = createTracker(import.meta.env.VITE_GOATCOUNTER_CODE ?? DEFAULT_CODE, browserDeps);
