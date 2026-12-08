@@ -3,6 +3,7 @@ import { Component, lazy, Suspense, useEffect, useMemo, useState, type ReactNode
 import { sleeper } from './api/sleeper';
 import type { SleeperLeague } from './api/types';
 import { Analytics } from './analytics/store';
+import { trackLeague } from './track';
 import { Card, Note, Segmented, Select } from './components/ui';
 import { demoPlayers, demoProjections, demoSource, DEMO_LEAGUE_ID } from './data/demo';
 import { loadSeason } from './data/loadSeason';
@@ -70,6 +71,7 @@ export default function App() {
   const [tab, setTab] = useState<TabId>(initial.tab);
   const [scope, setScope] = useState<Scope>(initial.scope);
   useEffect(() => writeUrl({ league, tab, scope }), [league, tab, scope]);
+  useEffect(() => trackLeague(league, league.startsWith('demo')), [league]);
 
   if (!league) return <Landing onPick={setLeague} />;
   return <Dashboard league={league} tab={tab} setTab={setTab} scope={scope} setScope={setScope} onLeave={() => setLeague('')} onLeague={setLeague} />;
@@ -203,7 +205,7 @@ function Shell({ title, right, tabs, children }: { title?: string; right?: React
       </header>
       <main className="mx-auto max-w-[1400px] px-4 py-5">{children}</main>
       <footer className="mx-auto max-w-[1400px] px-4 pb-8 text-xs text-[var(--text-2)]">
-        Data from the public Sleeper API. Not affiliated with Sleeper.
+        Data from the public Sleeper API. Not affiliated with Sleeper. Visits and league IDs are counted anonymously (no cookies).
       </footer>
     </div>
   );
