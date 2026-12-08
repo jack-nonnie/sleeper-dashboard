@@ -52,6 +52,8 @@ Use the season picker (top right) to switch seasons and the toggle to include pl
 
 Visit counting is off unless the build has `VITE_GOATCOUNTER_CODE` set to a [GoatCounter](https://www.goatcounter.com) site code. When on, each league opened sends one anonymous hit with the page `/league/<id>` (demo leagues send `/demo`, and the home page `/`). There are no cookies and no API key; the GoatCounter dashboard's Pages table shows visitors per league ID. Ad blockers block it, so treat the numbers as a floor. Local development, tests and builds without the variable never send anything.
 
+To turn it on for a Cloudflare deployment, add `VITE_GOATCOUNTER_CODE` under the project's **Settings → Build → Variables and secrets** (the build list, not the runtime Variables and Secrets list; Vite reads it at build time) and redeploy. To check it, open the site with DevTools → Network and look for a request to `<code>.goatcounter.com/count`.
+
 ## Deploying
 
 `.github/workflows/deploy.yml` builds and publishes `dist/` to GitHub Pages on pushes to `main` (enable Pages with the "GitHub Actions" source in the repo settings).
